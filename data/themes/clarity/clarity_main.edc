@@ -89,7 +89,7 @@ TRANSPORT_BUTTON("open", 110, 100, 24, "transport_clip", SMALL_REST, SMALL_HOT, 
 part { name: "play_surface"; type: IMAGE; scale: 1; mouse_events: 0;
    description { state: "default" 0.0; offset_scale: 1;
       rel1 { to: "body"; relative: 0 0; offset: 242 28; } rel2 { to: "body"; relative: 0 0; offset: 289 75; }
-      image.normal: "circle.svg"; color: ACCENT; }
+      image.normal: "play.svg"; image.border: 14 14 14 14; color: ACCENT; }
 }
 part { name: "play_clip"; type: RECT; mouse_events: 0;
    description { state: "default" 0.0; }

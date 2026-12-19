@@ -15,6 +15,7 @@ images {
  image: "panel.svg" COMP;
  image: "panel_outline.svg" COMP;
  image: "pill.svg" COMP;
+ image: "play.svg" COMP;
  image: "playlist_scrollbar_down.svg" COMP;
  image: "playlist_scrollbar_up.svg" COMP;
  image: "repeat.svg" COMP;
