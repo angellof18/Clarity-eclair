@@ -1,0 +1,71 @@
+/* Eclair "Clarity": every colour follows the active Elementary (Enlightenment)
+ * theme through Edje colour classes, so the player tracks the light/dark
+ * palette of the desktop. The artwork is white (alpha masks) and the class
+ * tints it. The window uses the native decorations of the desktop.
+ *   CC(name)      -> white tinted by the class
+ *   CCA(name, a)  -> same with extra opacity a (0..255)                      */
+#define CC(_n) 255 255 255 255; color_class: _n
+#define CCA(_n, _a) 255 255 255 _a; color_class: _n
+#define BG CC(":bg")
+#define PANEL CC("/bg/normal/frame")
+#define WELL CC("/bg/normal/entry")
+#define KEY CC("/bg/normal/button")
+#define KEY_PRESSED CC("/bg/pressed/button")
+#define SEL CC("/bg/selected/list/item")
+#define INK CC(":fg")
+#define MUTE CC("/fg/disabled/button")
+#define ACCENT CC(":selected")
+#define ON_ACCENT CC(":bg")
+#define HAIR CCA(":fg", 46)
+#define UI_FONT "Roboto"
+#define BRAND "E C L A I R"
+
+/* Same macro names the shared dialog contract uses, mapped to colour classes. */
+#define UI_INK INK
+#define UI_EDGE HAIR
+#define UI_WELL WELL
+#define UI_ACCENT ACCENT
+#define UI_BOTTOM BG
+#define UI_ENTRY_STYLE "font=Roboto font_size=11 color=#ffffffff wrap=none"
+#define UI_LABEL_STYLE "font=Roboto font_size=10 color=#ffffffff wrap=word"
+
+#include "clarity_images.edc"
+data {
+   item: "eclair.theme.colors" "1";
+   item: "eclair.theme.name" "Clarity";
+   /* Native window manager decorations, opaque window. */
+   item: "main_borderless" "0";
+   item: "main_shaped" "0";
+   /* Translucent overlays that read on both a light and a dark palette. */
+   item: "current_entry_bg_color" "60 130 255 70";
+   item: "selected_entry_bg_color" "128 128 128 70";
+}
+
+efl_version: 1 26;
+collections {
+   group {
+      name: "eclair_main_body";
+      min: 306 567;
+      max: 306 567;
+      parts {
+         part { name: "window_bg"; type: RECT; mouse_events: 0;
+            description { state: "default" 0.0; color: BG; }
+         }
+         #include "clarity_main.edc"
+      }
+      programs {
+         #include "../common/menu-programs.edc"
+         #include "../common/playlist-programs.edc"
+         #include "../default/programs/body.edc"
+         #include "../common/navigation-programs.edc"
+         #include "../common/repeat-programs.edc"
+         #include "../default/programs/progress_bar.edc"
+         #include "../default/programs/volume_control.edc"
+         #include "../common/title-scroll.edc"
+         #include "../default/programs/core.edc"
+         #include "clarity_status.edc"
+      }
+   }
+   #include "clarity_entry.edc"
+   #include "clarity_dialogs.edc"
+}

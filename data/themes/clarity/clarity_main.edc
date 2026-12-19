@@ -1,0 +1,293 @@
+/* Player body. Positions inside the 306x160 deck are those of the shared
+ * layout; the deck sits at the top of the (native) window. */
+part { name: "body"; type: RECT; scale: 1;
+   description { state: "default" 0.0; offset_scale: 1; color: 255 255 255 0;
+      rel1 { relative: 0 0; offset: 0 0; }
+      rel2 { relative: 1 0; offset: -1 159; }
+   }
+}
+/* Window buttons belong to the window manager; the parts stay (hidden) because
+ * the shared programs address them by name. */
+#define HIDDEN_WINDOW_BUTTON(NAME) \
+part { name: NAME; type: IMAGE; scale: 1; mouse_events: 0; \
+   description { state: "default" 0.0; visible: 0; \
+      rel1 { to: "body"; relative: 0 0; offset: 0 0; } rel2 { to: "body"; relative: 0 0; offset: 19 19; } \
+      image.normal: NAME".svg"; } \
+   description { state: "over" 0.0; inherit: "default" 0.0; } \
+   description { state: "down" 0.0; inherit: "default" 0.0; } \
+}
+HIDDEN_WINDOW_BUTTON("button_minimize")
+HIDDEN_WINDOW_BUTTON("button_expand")
+HIDDEN_WINDOW_BUTTON("button_close")
+
+part { name: "status_light"; type: IMAGE; scale: 1; mouse_events: 0;
+   description { state: "default" 0.0; offset_scale: 1;
+      rel1 { to: "body"; relative: 0 0; offset: 36 14; } rel2 { to: "body"; relative: 0 0; offset: 41 19; }
+      image.normal: "status.svg"; color: CCA(":selected", 90); }
+   description { state: "bright" 0.0; inherit: "default" 0.0; color: ACCENT; }
+}
+part { name: "brand"; type: TEXT; scale: 1; mouse_events: 0;
+   description { state: "default" 0.0; offset_scale: 1;
+      rel1 { to: "body"; relative: 0 0; offset: 49 8; } rel2 { to: "body"; relative: 0 0; offset: 190 23; }
+      color: MUTE;
+      text { text: BRAND; font: UI_FONT; size: 9; align: 0 0.5; } }
+}
+/* Menu button: top left, the menu pops up under it. */
+part { name: "button_menu"; type: IMAGE; scale: 1;
+   description { state: "default" 0.0; offset_scale: 1;
+      rel1 { to: "body"; relative: 0 0; offset: 8 1; } rel2 { to: "body"; relative: 0 0; offset: 27 20; }
+      image.normal: "button_menu.svg"; color: INK; }
+   description { state: "over" 0.0; inherit: "default" 0.0; color: ACCENT; }
+   description { state: "open" 0.0; inherit: "over" 0.0; }
+}
+
+/* Title display */
+part { name: "info_bar"; type: IMAGE; scale: 1; mouse_events: 0;
+   description { state: "default" 0.0; offset_scale: 1;
+      rel1 { to: "body"; relative: 0 0; offset: 20 32; } rel2 { to: "body"; relative: 0 0; offset: 231 59; }
+      image.normal: "pill.svg"; image.border: 14 14 14 14; color: WELL; }
+}
+part { name: "info_bar_clip"; type: RECT; scale: 1; mouse_events: 0;
+   description { state: "default" 0.0; offset_scale: 1;
+      rel1 { to: "info_bar"; offset: 12 0; } rel2 { to: "info_bar"; offset: -13 -1; } }
+}
+part { name: "current_media_name"; type: TEXT; scale: 1; mouse_events: 0; clip_to: "info_bar_clip";
+   description { state: "default" 0.0; offset_scale: 1; align: 0 0.5;
+      rel1 { to: "info_bar_clip"; offset: 0 0; } rel2 { to: "info_bar_clip"; offset: -1 -1; }
+      color: INK;
+      text { text: "Eclair"; font: UI_FONT; size: 11; min: 1 1; ellipsis: -1; } }
+   description { state: "right" 0.0; inherit: "default" 0.0; align: 1 0.5; }
+}
+
+/* Transport */
+part { name: "transport_clip"; type: RECT; mouse_events: 0; description { state: "default" 0.0; } }
+part { name: "transport"; type: IMAGE; scale: 1; mouse_events: 0;
+   description { state: "default" 0.0; offset_scale: 1;
+      rel1 { to: "body"; relative: 0 0; offset: 16 96; } rel2 { to: "body"; relative: 0 0; offset: 141 127; }
+      image.normal: "pill.svg"; image.border: 14 14 14 14; color: WELL; }
+}
+#define TRANSPORT_BUTTON(NAME, X, Y, SIZE, CLIP, REST, HOT, DOWN) \
+part { name: "button_"NAME; type: IMAGE; scale: 1; mouse_events: 0; clip_to: CLIP; \
+   description { state: "default" 0.0; offset_scale: 1; \
+      rel1 { to: "body"; relative: 0 0; offset: X Y; } \
+      rel2 { to: "body"; relative: 0 0; offset: (X + SIZE - 1) (Y + SIZE - 1); } \
+      image.normal: "nav_"NAME".svg"; color: REST; } \
+   description { state: "over" 0.0; inherit: "default" 0.0; color: HOT; } \
+   description { state: "down" 0.0; inherit: "default" 0.0; color: DOWN; } \
+} \
+part { name: "button_"NAME"_rect"; type: RECT; scale: 1; \
+   description { state: "default" 0.0; offset_scale: 1; color: 0 0 0 0; \
+      rel1 { to: "button_"NAME; offset: -2 -2; } rel2 { to: "button_"NAME; offset: 1 1; } } \
+}
+#define SMALL_REST INK
+#define SMALL_HOT ACCENT
+#define SMALL_DOWN CCA(":selected", 150)
+TRANSPORT_BUTTON("stop", 80, 100, 24, "transport_clip", SMALL_REST, SMALL_HOT, SMALL_DOWN)
+TRANSPORT_BUTTON("prev", 20, 100, 24, "transport_clip", SMALL_REST, SMALL_HOT, SMALL_DOWN)
+TRANSPORT_BUTTON("next", 50, 100, 24, "transport_clip", SMALL_REST, SMALL_HOT, SMALL_DOWN)
+TRANSPORT_BUTTON("open", 110, 100, 24, "transport_clip", SMALL_REST, SMALL_HOT, SMALL_DOWN)
+part { name: "play_surface"; type: IMAGE; scale: 1; mouse_events: 0;
+   description { state: "default" 0.0; offset_scale: 1;
+      rel1 { to: "body"; relative: 0 0; offset: 242 28; } rel2 { to: "body"; relative: 0 0; offset: 289 75; }
+      image.normal: "circle.svg"; color: ACCENT; }
+}
+part { name: "play_clip"; type: RECT; mouse_events: 0;
+   description { state: "default" 0.0; }
+   description { state: "play" 0.0; inherit: "default" 0.0; color: 255 255 255 0; }
+}
+TRANSPORT_BUTTON("play", 248, 34, 36, "play_clip", ON_ACCENT, ON_ACCENT, CCA(":bg", 170))
+/* The pause glyph is decorative; the shared centre button toggles playback. */
+part { name: "button_pause"; type: IMAGE; scale: 1; mouse_events: 0;
+   description { state: "default" 0.0; visible: 0;
+      rel1.to: "button_play"; rel2.to: "button_play";
+      image.normal: "nav_pause.svg"; color: ON_ACCENT; }
+   description { state: "play" 0.0; inherit: "default" 0.0; visible: 1; }
+   description { state: "down" 0.0; inherit: "play" 0.0; color: CCA(":bg", 170); }
+}
+part { name: "button_pause_rect"; type: RECT; scale: 1;
+   description { state: "default" 0.0; visible: 0; color: 0 0 0 0;
+      rel1.to: "button_play_rect"; rel2.to: "button_play_rect"; }
+   description { state: "play" 0.0; inherit: "default" 0.0; visible: 1; }
+}
+
+/* Progress */
+part { name: "progress_bar"; type: IMAGE; scale: 1; mouse_events: 0;
+   description { state: "default" 0.0; offset_scale: 1;
+      rel1 { to: "body"; relative: 0 0; offset: 28 83; } rel2 { to: "body"; relative: 0 0; offset: 282 86; }
+      image.normal: "track.svg"; image.border: 2 2 0 0; color: CCA(":fg", 60); }
+}
+part { name: "progress_bar_confine"; type: RECT; scale: 1; mouse_events: 0;
+   description { state: "default" 0.0; offset_scale: 1; visible: 0;
+      rel1 { to: "body"; relative: 0 0; offset: 21 78; } rel2 { to: "body"; relative: 0 0; offset: 289 91; } }
+}
+part { name: "progress_bar_track"; type: RECT; scale: 1;
+   description { state: "default" 0.0; offset_scale: 1; color: 0 0 0 0;
+      rel1 { to: "progress_bar_confine"; offset: 0 -3; } rel2 { to: "progress_bar_confine"; offset: -1 2; } }
+}
+part { name: "progress_bar_drag"; type: IMAGE; scale: 1;
+   dragable { confine: "progress_bar_confine"; x: 1 1 1; y: 0 0 0; }
+   description { state: "default" 0.0; offset_scale: 1; min: 14 14; max: 14 14;
+      image.normal: "thumb.svg"; color: ACCENT; visible: 0; }
+   description { state: "play" 0.0; inherit: "default" 0.0; visible: 1; }
+   description { state: "stop" 0.0; inherit: "default" 0.0; visible: 0; }
+   description { state: "down" 0.0; inherit: "play" 0.0; color: CCA(":selected", 170); }
+}
+part { name: "progress_bar_drag_glow"; type: IMAGE; scale: 1; mouse_events: 0;
+   description { state: "default" 0.0; color: 255 255 255 0; color_class: ":selected";
+      rel1.to: "progress_bar_drag"; rel2.to: "progress_bar_drag"; image.normal: "thumb_glow.svg"; }
+   description { state: "visible" 0.0; inherit: "default" 0.0; color: ACCENT; }
+}
+part { name: "time_elapsed"; type: TEXT; scale: 1; mouse_events: 0;
+   description { state: "default" 0.0; offset_scale: 1;
+      rel1 { to: "body"; relative: 0 0; offset: 244 103; } rel2 { to: "body"; relative: 0 0; offset: 287 120; }
+      color: INK;
+      text { text: "0:00"; font: UI_FONT; size: 11; ellipsis: -1; } }
+}
+
+/* Repeat / shuffle */
+#define MODE_BUTTON(NAME, X0, X1) \
+part { name: "button_"NAME; type: IMAGE; scale: 1; \
+   description { state: "default" 0.0; offset_scale: 1; \
+      rel1 { to: "body"; relative: 0 0; offset: X0 132; } rel2 { to: "body"; relative: 0 0; offset: X1 151; } \
+      image.normal: NAME".svg"; color: CCA(":fg", 150); } \
+   description { state: "enabled" 0.0; inherit: "default" 0.0; color: ACCENT; } \
+} \
+part { name: "button_"NAME"_hover"; type: IMAGE; scale: 1; mouse_events: 0; \
+   description { state: "default" 0.0; rel1.to: "button_"NAME; rel2.to: "button_"NAME; \
+      image.normal: "key.svg"; image.border: 12 12 12 12; color: 255 255 255 0; color_class: ":fg"; } \
+   description { state: "over" 0.0; inherit: "default" 0.0; color: 255 255 255 26; color_class: ":fg"; } \
+   description { state: "down" 0.0; inherit: "default" 0.0; color: 255 255 255 46; color_class: ":fg"; } \
+}
+MODE_BUTTON("repeat", 20, 43)
+MODE_BUTTON("shuffle", 48, 71)
+
+/* Volume */
+part { name: "volume_bar"; type: IMAGE; scale: 1; mouse_events: 0;
+   description { state: "default" 0.0; offset_scale: 1;
+      rel1 { to: "body"; relative: 0 0; offset: 207 140; } rel2 { to: "body"; relative: 0 0; offset: 282 143; }
+      image.normal: "track.svg"; image.border: 2 2 0 0; color: CCA(":fg", 60); }
+}
+part { name: "volume_bar_confine"; type: RECT; scale: 1; mouse_events: 0;
+   description { state: "default" 0.0; offset_scale: 1; visible: 0;
+      rel1 { to: "body"; relative: 0 0; offset: 200 135; } rel2 { to: "body"; relative: 0 0; offset: 289 148; } }
+}
+part { name: "volume_bar_track"; type: RECT; scale: 1;
+   description { state: "default" 0.0; offset_scale: 1; color: 0 0 0 0;
+      rel1 { to: "volume_bar_confine"; offset: 0 -3; } rel2 { to: "volume_bar_confine"; offset: -1 2; } }
+}
+part { name: "volume_bar_drag"; type: IMAGE; scale: 1;
+   dragable { confine: "volume_bar_confine"; x: 1 1 1; y: 0 0 0; }
+   description { state: "default" 0.0; offset_scale: 1; min: 14 14; max: 14 14;
+      image.normal: "thumb.svg"; color: ACCENT; }
+   description { state: "play" 0.0; inherit: "default" 0.0; visible: 1; }
+   description { state: "stop" 0.0; inherit: "default" 0.0; }
+   description { state: "down" 0.0; inherit: "play" 0.0; color: CCA(":selected", 170); }
+}
+part { name: "volume_bar_drag_glow"; type: IMAGE; scale: 1; mouse_events: 0;
+   description { state: "default" 0.0; color: 255 255 255 0; color_class: ":selected";
+      rel1.to: "volume_bar_drag"; rel2.to: "volume_bar_drag"; image.normal: "thumb_glow.svg"; }
+   description { state: "visible" 0.0; inherit: "default" 0.0; color: ACCENT; }
+}
+part { name: "volume_icon"; type: IMAGE; scale: 1; mouse_events: 0;
+   description { state: "default" 0.0; offset_scale: 1;
+      rel1 { to: "body"; relative: 0 0; offset: 185 135; } rel2 { to: "body"; relative: 0 0; offset: 196 148; }
+      image.normal: "speaker.svg"; color: INK; }
+}
+
+/* Artwork pane */
+part { name: "artwork_pane"; type: IMAGE; scale: 1; mouse_events: 0;
+   description { state: "default" 0.0; offset_scale: 1;
+      rel1 { to: "body"; relative: 0 1; offset: 12 12; } rel2 { to: "body"; relative: 1 1; offset: -13 207; }
+      image.normal: "panel.svg"; image.border: 14 14 14 14; color: PANEL; }
+}
+part { name: "artwork_pane_line"; type: IMAGE; scale: 1; mouse_events: 0;
+   description { state: "default" 0.0;
+      rel1.to: "artwork_pane"; rel2.to: "artwork_pane";
+      image.normal: "panel_outline.svg"; image.border: 14 14 14 14; color: HAIR; }
+}
+part { name: "artwork_heading"; type: TEXT; scale: 1; mouse_events: 0;
+   description { state: "default" 0.0; offset_scale: 1;
+      rel1 { to: "artwork_pane"; offset: 12 4; } rel2 { to: "artwork_pane"; relative: 1 0; offset: -13 25; }
+      color: INK;
+      text { text: "Album artwork"; font: UI_FONT; size: 10; align: 0 0.5; } }
+}
+part { name: "cover_placeholder"; type: IMAGE; scale: 1; mouse_events: 0;
+   description { state: "default" 0.0; offset_scale: 1; min: 156 156; max: 156 156; align: 0.5 0;
+      rel1 { to: "artwork_pane"; offset: 0 30; } rel2 { to: "artwork_pane"; offset: -1 -11; }
+      image.normal: "panel.svg"; image.border: 14 14 14 14; color: WELL; }
+   description { state: "covered" 0.0; inherit: "default" 0.0; visible: 0; }
+}
+part { name: "cover_glyph"; type: IMAGE; scale: 1; mouse_events: 0;
+   description { state: "default" 0.0; min: 48 48; max: 48 48;
+      rel1.to: "cover_placeholder"; rel2.to: "cover_placeholder";
+      image.normal: "cover_glyph.svg"; color: CCA("/fg/disabled/button", 200); }
+}
+part { name: "cover"; type: SWALLOW; scale: 1;
+   description { state: "default" 0.0; rel1.to: "cover_placeholder"; rel2.to: "cover_placeholder"; }
+   description { state: "arrival" 0.0; inherit: "default" 0.0; color: 255 255 255 0; }
+}
+part { name: "artwork_video"; type: SWALLOW; mouse_events: 0;
+   description { state: "default" 0.0; visible: 0; rel1.to: "cover_placeholder"; rel2.to: "cover_placeholder"; }
+   description { state: "playing" 0.0; inherit: "default" 0.0; visible: 1; }
+}
+part { name: "artwork_subtitles"; type: SWALLOW; mouse_events: 0; scale: 1;
+   description { state: "default" 0.0; visible: 0; offset_scale: 1;
+      rel1 { to: "artwork_video"; offset: 4 4; } rel2 { to: "artwork_video"; offset: -5 -5; } }
+   description { state: "playing" 0.0; inherit: "default" 0.0; visible: 1; }
+}
+
+/* Playlist */
+part { name: "playlist_background"; type: RECT; scale: 1; mouse_events: 0;
+   description { state: "default" 0.0; offset_scale: 1; color: 0 0 0 0;
+      rel1 { to_x: "body"; to_y: "artwork_pane"; relative: 0 1; offset: 12 4; }
+      rel2 { relative: 1 1; offset: -13 -13; } }
+}
+part { name: "playlist_heading"; type: TEXT; scale: 1; mouse_events: 0;
+   description { state: "default" 0.0; offset_scale: 1;
+      rel1 { to: "playlist_background"; offset: 4 0; } rel2 { to: "playlist_background"; relative: 1 0; offset: -5 23; }
+      color: INK;
+      text { text: "Playlist"; font: UI_FONT; size: 10; align: 0 0.5; } }
+}
+part { name: "playlist_box"; type: IMAGE; scale: 1; mouse_events: 0;
+   description { state: "default" 0.0; offset_scale: 1;
+      rel1 { to: "playlist_background"; offset: 0 26; } rel2 { to: "playlist_background"; }
+      image.normal: "panel.svg"; image.border: 14 14 14 14; color: WELL; }
+}
+part { name: "playlist_box_line"; type: IMAGE; scale: 1; mouse_events: 0;
+   description { state: "default" 0.0; rel1.to: "playlist_box"; rel2.to: "playlist_box";
+      image.normal: "panel_outline.svg"; image.border: 14 14 14 14; color: HAIR; }
+}
+part { name: "playlist_clip"; type: RECT; mouse_events: 0;
+   description { state: "default" 0.0; rel1.to: "playlist_box"; rel2.to: "playlist_box"; }
+}
+part { name: "playlist_container"; type: SWALLOW; scale: 1; clip_to: "playlist_clip";
+   description { state: "default" 0.0; offset_scale: 1;
+      rel1 { to: "playlist_box"; offset: 10 10; } rel2 { to: "playlist_box"; offset: -27 -11; } }
+}
+part { name: "playlist_scrollbar_confine"; type: RECT; scale: 1; clip_to: "playlist_clip";
+   description { state: "default" 0.0; offset_scale: 1; visible: 0;
+      rel1 { to: "playlist_box"; relative: 1 0; offset: -13 21; } rel2 { to: "playlist_box"; relative: 1 1; offset: -13 -23; } }
+}
+part { name: "playlist_scrollbar_track"; type: RECT; scale: 1; clip_to: "playlist_clip";
+   description { state: "default" 0.0; color: 0 0 0 0; min: 16 1;
+      rel1.to: "playlist_scrollbar_confine"; rel2.to: "playlist_scrollbar_confine"; }
+}
+part { name: "playlist_scrollbar_drag"; type: IMAGE; scale: 1; clip_to: "playlist_clip";
+   dragable { confine: "playlist_scrollbar_confine"; x: 0 0 0; y: 1 1 0; }
+   description { state: "default" 0.0; offset_scale: 1; min: 6 28; max: 6 28;
+      image.normal: "scroll_thumb.svg"; image.border: 3 3 3 3; color: CCA(":selected", 200); }
+}
+part { name: "playlist_scrollbar_up"; type: IMAGE; scale: 1; clip_to: "playlist_clip";
+   description { state: "default" 0.0; offset_scale: 1;
+      rel1 { to: "playlist_box"; relative: 1 0; offset: -23 12; } rel2 { to: "playlist_box"; relative: 1 0; offset: -13 17; }
+      image.normal: "playlist_scrollbar_up.svg"; color: INK; }
+}
+part { name: "playlist_scrollbar_down"; type: IMAGE; scale: 1; clip_to: "playlist_clip";
+   description { state: "default" 0.0; offset_scale: 1;
+      rel1 { to: "playlist_box"; relative: 1 1; offset: -23 -19; } rel2 { to: "playlist_box"; relative: 1 1; offset: -13 -14; }
+      image.normal: "playlist_scrollbar_down.svg"; color: INK; }
+}
+part { name: "playlist_box_over"; type: RECT; scale: 1; mouse_events: 0; clip_to: "playlist_clip";
+   description { state: "default" 0.0; visible: 0; rel1.to: "playlist_box"; rel2.to: "playlist_box"; }
+   description { state: "open" 0.0; inherit: "default" 0.0; visible: 0; }
+}
