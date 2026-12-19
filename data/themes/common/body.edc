@@ -1,0 +1,42 @@
+part {
+   name: "body";
+   type: VECTOR;
+   scale: 1;
+   mouse_events: 0;
+   description {
+      state: "default" 0.0;
+      offset_scale: 1;
+      min: 306 120; max: 306 120;
+      align: 0.5 0;
+      rel1.offset: 21 14;
+      rel2.offset: -22 -29;
+      image.normal: "body.svg";
+   }
+}
+part {
+   name: "window_button_bar";
+   type: RECT;
+   scale: 1;
+   mouse_events: 0;
+   description {
+      state: "default" 0.0; offset_scale: 1;
+      color: 0 0 0 0;
+      rel1 { relative: 0 0; offset: 242 0; to: "body"; }
+      rel2 { relative: 0 0; offset: 293 19; to: "body"; }
+   }
+}
+#define WINDOW_BUTTON(NAME, X, HOVER_IMAGE) \
+part { \
+   name: NAME; type: VECTOR; scale: 1; \
+   description { \
+      state: "default" 0.0; offset_scale: 1; \
+      rel1 { relative: 0 0; offset: X 1; to: "body"; } \
+      rel2 { relative: 0 0; offset: (X + 19) 20; to: "body"; } \
+      image.normal: NAME".svg"; \
+   } \
+   description { state: "over" 0.0; inherit: "default" 0.0; image.normal: HOVER_IMAGE; } \
+   description { state: "down" 0.0; inherit: "default" 0.0; color: 180 180 180 255; } \
+}
+WINDOW_BUTTON("button_minimize", 222, "button_minimize_over.svg")
+WINDOW_BUTTON("button_expand", 246, "button_expand_over.svg")
+WINDOW_BUTTON("button_close", 270, "button_close_over.svg")

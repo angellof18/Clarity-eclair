@@ -1,0 +1,12 @@
+program {
+   name: "button_minimize_clicked";
+   signal: "mouse,clicked,1";
+   source: "button_minimize";
+   action: SIGNAL_EMIT "eclair_main_minimize" "";
+}
+program {
+   name: "button_close_clicked";
+   signal: "mouse,clicked,1";
+   source: "button_close";
+   action: SIGNAL_EMIT "eclair_main_close" "";
+}

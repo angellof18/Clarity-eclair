@@ -1,0 +1,22 @@
+/* Scribble's Atelier palette on Eclair's player layout. */
+#define THEME_INK 43 57 57 255
+#define REPEAT_INK THEME_INK
+#define REPEAT_ACTIVE_INK 238 232 219 255
+#define THEME_BRAND "A T E L I E R"
+#define BRAND_INK 179 81 54 255
+#define CURRENT_ENTRY_BG "219 210 187 255"
+#define CURRENT_ENTRY_FG "43 57 57 255"
+#define SELECTED_ENTRY_BG "199 190 173 255"
+#define SELECTED_ENTRY_FG "43 57 57 255"
+#define PLAYLIST_INK THEME_INK
+#define PLAYLIST_MUTED_INK 103 117 111 255
+#define PLAYLIST_HOVER_INK 179 81 54 255
+#define UI_INK THEME_INK
+#define UI_EDGE 199 190 173 255
+#define UI_WELL 226 226 207 255
+#define UI_ACCENT 179 81 54 255
+#define UI_BOTTOM 238 232 219 255
+#define UI_INK_HEX "#2b3939ff"
+#define UI_ENTRY_STYLE "font=Sans font_size=11 color=#2b3939ff wrap=none"
+#define UI_LABEL_STYLE "font=Sans font_size=10 color=#2b3939ff wrap=word"
+#include "../nocturne/nocturne.edc"

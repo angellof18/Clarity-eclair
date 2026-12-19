@@ -1,0 +1,13 @@
+program { signal: "mouse,clicked,1"; source: "button_menu"; action: SIGNAL_EMIT "eclair_menu_toggle" ""; }
+program { signal: "mouse,in"; source: "button_menu"; filter: "button_menu" "default"; action: STATE_SET "over" 0.0; target: "button_menu"; }
+program { signal: "mouse,out"; source: "button_menu"; filter: "button_menu" "over"; action: STATE_SET "default" 0.0; target: "button_menu"; }
+program { signal: "signal_menu_open"; source: "*"; action: STATE_SET "open" 0.0; target: "button_menu"; }
+program { signal: "signal_menu_closed"; source: "*"; action: STATE_SET "default" 0.0; target: "button_menu"; }
+
+program { signal: "mouse,in"; source: "button_minimize"; action: STATE_SET "over" 0.0; target: "button_minimize"; }
+program { signal: "mouse,out"; source: "button_minimize"; action: STATE_SET "default" 0.0; target: "button_minimize"; }
+program { signal: "mouse,in"; source: "button_expand"; action: STATE_SET "over" 0.0; target: "button_expand"; }
+program { signal: "mouse,out"; source: "button_expand"; action: STATE_SET "default" 0.0; target: "button_expand"; }
+program { signal: "mouse,clicked,1"; source: "button_expand"; action: SIGNAL_EMIT "eclair_main_expand" ""; }
+program { signal: "mouse,in"; source: "button_close"; action: STATE_SET "over" 0.0; target: "button_close"; }
+program { signal: "mouse,out"; source: "button_close"; action: STATE_SET "default" 0.0; target: "button_close"; }

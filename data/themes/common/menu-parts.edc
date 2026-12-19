@@ -1,0 +1,12 @@
+/* Anchor the menu to the top left of the player body. */
+part {
+   name: "button_menu"; type: VECTOR; scale: 1;
+   description {
+      state: "default" 0.0; offset_scale: 1;
+      rel1 { to: "body"; relative: 0 0; offset: 6 1; }
+      rel2 { to: "body"; relative: 0 0; offset: 25 20; }
+      image.normal: "button_menu.svg";
+   }
+   description { state: "over" 0.0; inherit: "default" 0.0; image.normal: "button_menu_on.svg"; }
+   description { state: "open" 0.0; inherit: "over" 0.0; }
+}

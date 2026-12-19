@@ -1,0 +1,22 @@
+/* Scribble's Crazy Lab palette on Eclair's player layout. */
+#define THEME_INK 232 216 174 255
+#define REPEAT_INK THEME_INK
+#define REPEAT_ACTIVE_INK 21 37 38 255
+#define THEME_BRAND "C R A Z Y  L A B"
+#define BRAND_INK 255 162 82 255
+#define CURRENT_ENTRY_BG "66 77 58 255"
+#define CURRENT_ENTRY_FG "232 216 174 255"
+#define SELECTED_ENTRY_BG "92 98 81 255"
+#define SELECTED_ENTRY_FG "232 216 174 255"
+#define PLAYLIST_INK THEME_INK
+#define PLAYLIST_MUTED_INK 167 180 156 255
+#define PLAYLIST_HOVER_INK 255 162 82 255
+#define UI_INK THEME_INK
+#define UI_EDGE 92 98 81 255
+#define UI_WELL 16 23 19 255
+#define UI_ACCENT 255 162 82 255
+#define UI_BOTTOM 21 37 38 255
+#define UI_INK_HEX "#e8d8aeff"
+#define UI_ENTRY_STYLE "font=Sans font_size=11 color=#e8d8aeff wrap=none"
+#define UI_LABEL_STYLE "font=Sans font_size=10 color=#e8d8aeff wrap=word"
+#include "../nocturne/nocturne.edc"

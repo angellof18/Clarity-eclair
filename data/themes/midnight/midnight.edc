@@ -1,0 +1,22 @@
+/* Elaro Midnight palette applied to the Nocturne player layout. */
+#define THEME_INK 224 233 248 255
+#define REPEAT_INK THEME_INK
+#define REPEAT_ACTIVE_INK 19 26 42 255
+#define THEME_BRAND "M I D N I G H T"
+#define BRAND_INK 123 177 255 255
+#define CURRENT_ENTRY_BG "123 177 255 64"
+#define CURRENT_ENTRY_FG "224 233 248 255"
+#define SELECTED_ENTRY_BG "48 65 91 255"
+#define SELECTED_ENTRY_FG "224 233 248 255"
+#define PLAYLIST_INK THEME_INK
+#define PLAYLIST_MUTED_INK 165 181 205 255
+#define PLAYLIST_HOVER_INK 123 177 255 255
+#define UI_INK THEME_INK
+#define UI_EDGE 48 65 91 255
+#define UI_WELL 19 26 42 255
+#define UI_ACCENT 123 177 255 255
+#define UI_BOTTOM 19 26 42 255
+#define UI_INK_HEX "#e0e9f8ff"
+#define UI_ENTRY_STYLE "font=Sans font_size=11 color=#e0e9f8ff wrap=none"
+#define UI_LABEL_STYLE "font=Sans font_size=10 color=#e0e9f8ff wrap=word"
+#include "../nocturne/nocturne.edc"

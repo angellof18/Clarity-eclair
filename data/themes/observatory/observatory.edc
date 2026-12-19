@@ -1,0 +1,22 @@
+/* Scribble's Observatory palette on Eclair's player layout. */
+#define THEME_INK 225 236 245 255
+#define REPEAT_INK THEME_INK
+#define REPEAT_ACTIVE_INK 16 25 39 255
+#define THEME_BRAND "O B S E R V A T O R Y"
+#define BRAND_INK 114 219 208 255
+#define CURRENT_ENTRY_BG "34 58 75 255"
+#define CURRENT_ENTRY_FG "225 236 245 255"
+#define SELECTED_ENTRY_BG "50 70 94 255"
+#define SELECTED_ENTRY_FG "225 236 245 255"
+#define PLAYLIST_INK THEME_INK
+#define PLAYLIST_MUTED_INK 135 156 179 255
+#define PLAYLIST_HOVER_INK 114 219 208 255
+#define UI_INK THEME_INK
+#define UI_EDGE 50 70 94 255
+#define UI_WELL 11 19 31 255
+#define UI_ACCENT 114 219 208 255
+#define UI_BOTTOM 16 25 39 255
+#define UI_INK_HEX "#e1ecf5ff"
+#define UI_ENTRY_STYLE "font=Sans font_size=11 color=#e1ecf5ff wrap=none"
+#define UI_LABEL_STYLE "font=Sans font_size=10 color=#e1ecf5ff wrap=word"
+#include "../nocturne/nocturne.edc"
