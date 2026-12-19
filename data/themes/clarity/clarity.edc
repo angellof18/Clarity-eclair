@@ -45,8 +45,8 @@ efl_version: 1 26;
 collections {
    group {
       name: "eclair_main_body";
-      min: 306 567;
-      max: 306 567;
+      min: 340 420;
+      max: 4096 4096;
       parts {
          part { name: "window_bg"; type: RECT; mouse_events: 0;
             description { state: "default" 0.0; color: BG; }
@@ -64,6 +64,7 @@ collections {
          #include "../common/title-scroll.edc"
          #include "../default/programs/core.edc"
          #include "clarity_status.edc"
+         #include "clarity_layout.edc"
       }
    }
    #include "clarity_entry.edc"

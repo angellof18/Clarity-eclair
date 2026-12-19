@@ -1,0 +1,32 @@
+/* Cover thumbnail <-> large view, and the shared slot used by video. */
+program {
+   name: "cover_expand"; signal: "mouse,clicked,1"; source: "cover_hit";
+   filter: "cover_flag" "default";
+   action: STATE_SET "big" 0.0; target: "cover_box"; target: "cover_glyph";
+   transition: SINUSOIDAL 0.22;
+   after: "cover_flag_big";
+}
+program { name: "cover_flag_big"; action: STATE_SET "big" 0.0; target: "cover_flag"; }
+program { name: "cover_expand_slot"; signal: "mouse,clicked,1"; source: "cover_hit"; filter: "cover_flag" "default";
+   action: STATE_SET "expanded" 0.0; target: "video_slot"; target: "video_bg"; target: "video_bg_line";
+   transition: SINUSOIDAL 0.22; }
+program {
+   name: "cover_collapse"; signal: "mouse,clicked,1"; source: "cover_hit";
+   filter: "cover_flag" "big";
+   action: STATE_SET "default" 0.0; target: "cover_box"; target: "cover_glyph"; target: "video_slot";
+   target: "video_bg"; target: "video_bg_line";
+   transition: SINUSOIDAL 0.22;
+   after: "cover_flag_default";
+}
+program { name: "cover_flag_default"; action: STATE_SET "default" 0.0; target: "cover_flag"; }
+program {
+   name: "slot_video_show"; signal: "signal_video_show"; source: "eclair_bin";
+   action: STATE_SET "expanded" 0.0; target: "video_slot"; target: "video_bg"; target: "video_bg_line";
+   transition: SINUSOIDAL 0.22;
+}
+program {
+   name: "slot_video_hide"; signal: "signal_video_hide"; source: "eclair_bin";
+   action: STATE_SET "default" 0.0; target: "video_slot"; target: "video_bg"; target: "video_bg_line";
+   target: "cover_box"; target: "cover_glyph"; target: "cover_flag";
+   transition: SINUSOIDAL 0.22;
+}
