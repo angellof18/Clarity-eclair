@@ -159,11 +159,63 @@ void eclair_shutdown(Eclair *eclair)
 
    ecore_main_loop_quit();
 }
+/* INFO-TEXTS: song details for themes that show them. */
+static void _eclair_info_append(char *buf, size_t size, const char *text)
+{
+   size_t len;
+
+   if (!text || !*text)
+      return;
+   len = strlen(buf);
+   if (len + 1 >= size)
+      return;
+   snprintf(buf + len, size - len, "%s%s", len ? " \xc2\xb7 " : "", text);
+}
+
+static void _eclair_info_texts_update(Eclair *eclair, Eclair_Media_File *file)
+{
+   char details[512] = "", meta[256] = "", num[32];
+   const char *title = "", *artist = "", *album = "", *filename;
+
+   if (file)
+   {
+      if (file->title && *file->title)
+         title = file->title;
+      else if (file->path && eclair_utils_uri_is_mrl(file->path))
+         title = file->path;
+      else if (file->path && (filename = ecore_file_file_get(file->path)))
+         title = filename;
+      if (file->artist)
+         artist = file->artist;
+      if (file->album)
+         album = file->album;
+
+      _eclair_info_append(details, sizeof(details), artist);
+      _eclair_info_append(details, sizeof(details), album);
+      if (file->year > 0)
+      {
+         snprintf(num, sizeof(num), "%d", file->year);
+         _eclair_info_append(meta, sizeof(meta), num);
+      }
+      _eclair_info_append(meta, sizeof(meta), file->genre);
+      if (file->bitrate > 0)
+      {
+         snprintf(num, sizeof(num), "%d kbps", file->bitrate);
+         _eclair_info_append(meta, sizeof(meta), num);
+      }
+   }
+   eclair_all_windows_text_set(eclair, "current_media_title", title);
+   eclair_all_windows_text_set(eclair, "current_media_artist", artist);
+   eclair_all_windows_text_set(eclair, "current_media_album", album);
+   eclair_all_windows_text_set(eclair, "current_media_details", details);
+   eclair_all_windows_text_set(eclair, "current_media_meta", meta);
+}
+
 //Update text objects, progress bar...
 //Called when an new frame is decoded
 void eclair_update(Eclair *eclair)
 {
-   char time_elapsed[10];
+   char time_elapsed[10], time_total[10];
    double position, length;
 
    if (!eclair)
@@ -185,6 +237,8 @@ void eclair_update(Eclair *eclair)
    }
    eclair_utils_second_to_string(position, length, time_elapsed);
    eclair_all_windows_text_set(eclair, "time_elapsed", time_elapsed);
+   eclair_utils_second_to_string(length > 0.0 ? length : 0.0, length > 0.0 ? length : 0.0, time_total); /* INFO-TEXTS */
+   eclair_all_windows_text_set(eclair, "time_total", time_total);
 
    //Update progress bar
    if (eclair->dont_update_progressbar)
@@ -252,6 +306,8 @@ void eclair_update_current_file_info(Eclair *eclair, Eina_Bool force_cover_updat
       eclair_all_windows_text_set(eclair, "bitrate", "-");
    }
    
+
+   _eclair_info_texts_update(eclair, current_file); /* INFO-TEXTS */
 
    //Update the current cover
    if (current_file)

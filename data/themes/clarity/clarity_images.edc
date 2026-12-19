@@ -19,6 +19,7 @@ images {
  image: "playlist_scrollbar_down.svg" COMP;
  image: "playlist_scrollbar_up.svg" COMP;
  image: "repeat.svg" COMP;
+ image: "row.svg" COMP;
  image: "scroll_thumb.svg" COMP;
  image: "shuffle.svg" COMP;
  image: "speaker.svg" COMP;

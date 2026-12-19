@@ -36,9 +36,6 @@ data {
    /* Native window manager decorations, opaque window. */
    item: "main_borderless" "0";
    item: "main_shaped" "0";
-   /* Translucent overlays that read on both a light and a dark palette. */
-   item: "current_entry_bg_color" "60 130 255 70";
-   item: "selected_entry_bg_color" "128 128 128 70";
 }
 
 efl_version: 1 26;

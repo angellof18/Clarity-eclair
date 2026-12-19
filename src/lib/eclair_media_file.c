@@ -137,6 +137,11 @@ void eclair_media_file_update(Eclair *eclair, Eclair_Media_File *media_file)
          else
             edje_object_part_text_set(container_object->text, "playlist_entry_length", "");
    
+         /* ROWS-STATE */
+         edje_object_signal_emit(container_object->text,
+            media_file->selected ? "row,selected" :
+            (media_file == eclair_playlist_current_media_file(&eclair->playlist) ? "row,current" : "row,normal"),
+            "eclair");
          //Set the color of the playlist entry
          if (media_file->selected)
          {

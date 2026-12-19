@@ -2,7 +2,7 @@
 program {
    name: "cover_expand"; signal: "mouse,clicked,1"; source: "cover_hit";
    filter: "cover_flag" "default";
-   action: STATE_SET "big" 0.0; target: "cover_box"; target: "cover_glyph";
+   action: STATE_SET "big" 0.0; target: "cover_box"; target: "cover_glyph"; target: "current_media_title"; target: "current_media_artist"; target: "current_media_album"; target: "current_media_meta";
    transition: SINUSOIDAL 0.22;
    after: "cover_flag_big";
 }
@@ -13,7 +13,7 @@ program { name: "cover_expand_slot"; signal: "mouse,clicked,1"; source: "cover_h
 program {
    name: "cover_collapse"; signal: "mouse,clicked,1"; source: "cover_hit";
    filter: "cover_flag" "big";
-   action: STATE_SET "default" 0.0; target: "cover_box"; target: "cover_glyph"; target: "video_slot";
+   action: STATE_SET "default" 0.0; target: "cover_box"; target: "cover_glyph"; target: "video_slot"; target: "current_media_title"; target: "current_media_artist"; target: "current_media_album"; target: "current_media_meta";
    target: "video_bg"; target: "video_bg_line";
    transition: SINUSOIDAL 0.22;
    after: "cover_flag_default";
@@ -27,6 +27,6 @@ program {
 program {
    name: "slot_video_hide"; signal: "signal_video_hide"; source: "eclair_bin";
    action: STATE_SET "default" 0.0; target: "video_slot"; target: "video_bg"; target: "video_bg_line";
-   target: "cover_box"; target: "cover_glyph"; target: "cover_flag";
+   target: "cover_box"; target: "cover_glyph"; target: "cover_flag"; target: "current_media_title"; target: "current_media_artist"; target: "current_media_album"; target: "current_media_meta";
    transition: SINUSOIDAL 0.22;
 }

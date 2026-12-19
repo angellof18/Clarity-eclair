@@ -67,7 +67,7 @@ part { name: "video_bg_line"; type: IMAGE; scale: 1; mouse_events: 0;
 part { name: "cover_box"; type: RECT; scale: 1; mouse_events: 0;
    description { state: "default" 0.0; offset_scale: 1; color: 255 255 255 0;
       rel1 { to: "body"; relative: 0 0; offset: 12 28; } rel2 { to: "body"; relative: 0 0; offset: 75 91; } }
-   description { state: "big" 0.0; inherit: "default" 0.0; aspect: 1 1; aspect_preference: BOTH;
+   description { state: "big" 0.0; inherit: "default" 0.0; aspect: 1 1; aspect_preference: BOTH; align: 0 0.5;
       rel1 { to: "video_slot"; relative: 0 0; offset: 10 10; } rel2 { to: "video_slot"; relative: 1 1; offset: -11 -11; } }
 }
 part { name: "cover_placeholder"; type: IMAGE; scale: 1; mouse_events: 0;
@@ -105,6 +105,22 @@ part { name: "artwork_subtitles"; type: SWALLOW; mouse_events: 0; scale: 1;
    description { state: "playing" 0.0; inherit: "default" 0.0; visible: 1; }
 }
 
+
+/* ---- Song card shown next to the large cover (like a music library) ---- */
+#define SONG_LINE(NAME, SZ, CLASS, Y1, Y2) \
+part { name: NAME; type: TEXT; scale: 1; mouse_events: 0; \
+   description { state: "default" 0.0; offset_scale: 1; align: 0 0.5; \
+      rel1 { to_x: "cover_box"; to_y: "video_slot"; relative: 1 0.5; offset: 20 Y1; } \
+      rel2 { to_x: "video_slot"; to_y: "video_slot"; relative: 1 0.5; offset: -16 Y2; } \
+      color: 255 255 255 0; color_class: CLASS; \
+      text { text: ""; font: UI_FONT; size: SZ; align: 0 0.5; ellipsis: -1; } } \
+   description { state: "big" 0.0; inherit: "default" 0.0; color: 255 255 255 255; color_class: CLASS; } \
+}
+SONG_LINE("current_media_title", 17, ":fg", -54, -26)
+SONG_LINE("current_media_artist", 12, ":fg", -22, -4)
+SONG_LINE("current_media_album", 11, "/fg/disabled/button", -2, 16)
+SONG_LINE("current_media_meta", 10, "/fg/disabled/button", 24, 40)
+
 /* Title display (flexible) and play button (right) */
 part { name: "info_bar"; type: IMAGE; scale: 1; mouse_events: 0;
    description { state: "default" 0.0; offset_scale: 1;
@@ -122,11 +138,12 @@ part { name: "current_media_name"; type: TEXT; scale: 1; mouse_events: 0; clip_t
       text { text: "Eclair"; font: UI_FONT; size: 11; min: 1 1; ellipsis: -1; } }
    description { state: "right" 0.0; inherit: "default" 0.0; align: 1 0.5; }
 }
-part { name: "time_elapsed"; type: TEXT; scale: 1; mouse_events: 0;
+/* Artist and album under the title (muted). */
+part { name: "current_media_details"; type: TEXT; scale: 1; mouse_events: 0;
    description { state: "default" 0.0; offset_scale: 1;
       rel1 { to: "body"; relative: 0 0; offset: 92 60; } rel2 { to: "body"; relative: 1 0; offset: -74 77; }
       color: MUTE;
-      text { text: "0:00"; font: UI_FONT; size: 10; align: 0 0.5; ellipsis: -1; } }
+      text { text: ""; font: UI_FONT; size: 10; align: 0 0.5; ellipsis: -1; } }
 }
 part { name: "play_surface"; type: IMAGE; scale: 1; mouse_events: 0;
    description { state: "default" 0.0; offset_scale: 1;
@@ -135,14 +152,27 @@ part { name: "play_surface"; type: IMAGE; scale: 1; mouse_events: 0;
 }
 
 /* ---- Progress (full width) ---- */
+/* Elapsed time at the start of the bar, total length at the end. */
+part { name: "time_elapsed"; type: TEXT; scale: 1; mouse_events: 0;
+   description { state: "default" 0.0; offset_scale: 1;
+      rel1 { to: "body"; relative: 0 0; offset: 14 93; } rel2 { to: "body"; relative: 0 0; offset: 62 110; }
+      color: MUTE;
+      text { text: "0:00"; font: UI_FONT; size: 10; align: 0 0.5; ellipsis: -1; } }
+}
+part { name: "time_total"; type: TEXT; scale: 1; mouse_events: 0;
+   description { state: "default" 0.0; offset_scale: 1;
+      rel1 { to: "body"; relative: 1 0; offset: -62 93; } rel2 { to: "body"; relative: 1 0; offset: -14 110; }
+      color: MUTE;
+      text { text: "0:00"; font: UI_FONT; size: 10; align: 1 0.5; ellipsis: -1; } }
+}
 part { name: "progress_bar"; type: IMAGE; scale: 1; mouse_events: 0;
    description { state: "default" 0.0; offset_scale: 1;
-      rel1 { to: "body"; relative: 0 0; offset: 19 100; } rel2 { to: "body"; relative: 1 0; offset: -20 103; }
+      rel1 { to: "body"; relative: 0 0; offset: 68 100; } rel2 { to: "body"; relative: 1 0; offset: -69 103; }
       image.normal: "track.svg"; image.border: 2 2 0 0; color: CCA(":fg", 60); }
 }
 part { name: "progress_bar_confine"; type: RECT; scale: 1; mouse_events: 0;
    description { state: "default" 0.0; offset_scale: 1; visible: 0;
-      rel1 { to: "body"; relative: 0 0; offset: 12 95; } rel2 { to: "body"; relative: 1 0; offset: -13 108; } }
+      rel1 { to: "body"; relative: 0 0; offset: 61 95; } rel2 { to: "body"; relative: 1 0; offset: -62 108; } }
 }
 part { name: "progress_bar_track"; type: RECT; scale: 1;
    description { state: "default" 0.0; offset_scale: 1; color: 0 0 0 0;
