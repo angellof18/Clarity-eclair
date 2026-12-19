@@ -60,7 +60,8 @@ static const struct
    { "Midnight", PACKAGE_DATA_DIR "/themes/midnight.edj" },
    { "Atelier", PACKAGE_DATA_DIR "/themes/atelier.edj" },
    { "Observatory", PACKAGE_DATA_DIR "/themes/observatory.edj" },
-   { "Crazy Lab", PACKAGE_DATA_DIR "/themes/crazy_lab.edj" }
+   { "Crazy Lab", PACKAGE_DATA_DIR "/themes/crazy_lab.edj" },
+   { "Clarity", PACKAGE_DATA_DIR "/themes/clarity.edj" }
 };
 
 static void _eclair_dialogs_theme_deleted(void *data, Evas *canvas EINA_UNUSED,

@@ -108,6 +108,12 @@ Eclair_Window *eclair_window_create(const char *edje_file, const char *window_na
       return NULL;
    }
    if (title) elm_win_title_set(new_window->window, title);
+   {
+      /* Themes with the data item "eclair.theme.colors" use system colour classes. */
+      char *colours = edje_file_data_get(edje_file, "eclair.theme.colors");
+      if (colours && !strcmp(colours, "1")) eclair_ui_colors_watch(new_window->window);
+      free(colours);
+   }
    new_window->evas = evas_object_evas_get(new_window->window);
 
    new_window->edje_object = eclair_scale_edje_add(new_window->evas);

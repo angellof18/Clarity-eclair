@@ -16,6 +16,7 @@ subdir('themes/frequency')
 subdir('themes/voltage')
 subdir('themes/undertow')
 subdir('themes/midnight')
+subdir('themes/clarity')
 
 # Desktop launchers resolve Icon=eclair through the hicolor icon theme.
 desktop_conf = configuration_data()
