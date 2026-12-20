@@ -1,6 +1,7 @@
 images {
  image: "button_close.svg" COMP;
  image: "button_expand.svg" COMP;
+ image: "button_editor.svg" COMP;
  image: "button_menu.svg" COMP;
  image: "button_minimize.svg" COMP;
  image: "circle.svg" COMP;

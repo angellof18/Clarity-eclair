@@ -7,6 +7,7 @@
 #include "eclair_callbacks.h"
 #include "eclair_playlist_container.h"
 #include "eclair_config.h"
+#include "eclair_dialogs.h" /* EDITOR-BUTTON */
 typedef struct {
    const char *track, *thumb, *confine;
    Eina_Bool horizontal;
@@ -259,6 +260,14 @@ void eclair_window_del(Eclair_Window *window)
 }
 
 //Add the default callbacks to the window
+/* EDITOR-BUTTON: the theme asks for the playlist editor. */
+static void _eclair_window_editor_cb(void *data, Evas_Object *layout, const char *signal, const char *source)
+{
+   Eclair_Window *window = data;
+   if (window && window->eclair)
+      eclair_dialogs_playlist_window(&window->eclair->dialogs_manager);
+}
+
 static void _eclair_window_menu_cb(void *data, Evas_Object *layout, const char *signal, const char *source)
 {
    Eclair_Window *window = data;
@@ -287,6 +296,7 @@ void eclair_window_add_default_callbacks(Eclair_Window *window, Eclair *eclair)
    edje_object_signal_callback_add(window->edje_object, "eclair_open", "*", eclair_open_cb, &eclair->dialogs_manager);
    edje_object_signal_callback_add(window->edje_object, "eclair_main_expand", "*", _eclair_window_expand_cb, window);
    edje_object_signal_callback_add(window->edje_object, "eclair_menu_toggle", "*", _eclair_window_menu_cb, window);
+   edje_object_signal_callback_add(window->edje_object, "eclair_playlist_editor", "*", _eclair_window_editor_cb, window); /* EDITOR-BUTTON */
    edje_object_signal_callback_add(window->edje_object, "eclair_add_file", "*", eclair_open_cb, &eclair->dialogs_manager);
    edje_object_signal_callback_add(window->edje_object, "eclair_play", "*", eclair_play_cb, eclair);
    edje_object_signal_callback_add(window->edje_object, "eclair_pause", "*", eclair_pause_cb, eclair);

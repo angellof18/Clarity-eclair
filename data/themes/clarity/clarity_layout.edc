@@ -30,3 +30,11 @@ program {
    target: "cover_box"; target: "cover_glyph"; target: "cover_flag"; target: "current_media_title"; target: "current_media_artist"; target: "current_media_album"; target: "current_media_meta";
    transition: SINUSOIDAL 0.22;
 }
+
+/* Playlist editor button */
+program { name: "editor_in"; signal: "mouse,in"; source: "button_editor";
+   action: STATE_SET "over" 0.0; target: "button_editor"; }
+program { name: "editor_out"; signal: "mouse,out"; source: "button_editor";
+   action: STATE_SET "default" 0.0; target: "button_editor"; }
+program { name: "editor_click"; signal: "mouse,clicked,1"; source: "button_editor";
+   action: SIGNAL_EMIT "eclair_playlist_editor" ""; }

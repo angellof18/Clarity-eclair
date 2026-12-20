@@ -25,14 +25,21 @@ HIDDEN_WINDOW_BUTTON("button_close")
 part { name: "status_light"; type: IMAGE; scale: 1; mouse_events: 0;
    description { state: "default" 0.0; offset_scale: 1;
       rel1 { to: "body"; relative: 0 0; offset: 36 14; } rel2 { to: "body"; relative: 0 0; offset: 41 19; }
-      image.normal: "status.svg"; color: CCA(":selected", 90); }
+      image.normal: "status.svg"; color: CCA(":selected", 90); visible: 0; }
    description { state: "bright" 0.0; inherit: "default" 0.0; color: ACCENT; }
 }
 part { name: "brand"; type: TEXT; scale: 1; mouse_events: 0;
    description { state: "default" 0.0; offset_scale: 1;
       rel1 { to: "body"; relative: 0 0; offset: 49 8; } rel2 { to: "body"; relative: 0 0; offset: 190 23; }
-      color: MUTE;
+      color: MUTE; visible: 0;
       text { text: BRAND; font: UI_FONT; size: 9; align: 0 0.5; } }
+}
+/* Opens the playlist editor (same action as Menu > Playlist > Playlist Editor). */
+part { name: "button_editor"; type: IMAGE; scale: 1;
+   description { state: "default" 0.0; offset_scale: 1;
+      rel1 { to: "body"; relative: 1 0; offset: -32 1; } rel2 { to: "body"; relative: 1 0; offset: -13 20; }
+      image.normal: "button_editor.svg"; color: INK; }
+   description { state: "over" 0.0; inherit: "default" 0.0; color: ACCENT; }
 }
 part { name: "button_menu"; type: IMAGE; scale: 1;
    description { state: "default" 0.0; offset_scale: 1;
@@ -113,7 +120,7 @@ part { name: NAME; type: TEXT; scale: 1; mouse_events: 0; \
       rel1 { to_x: "cover_box"; to_y: "video_slot"; relative: 1 0.5; offset: 20 Y1; } \
       rel2 { to_x: "video_slot"; to_y: "video_slot"; relative: 1 0.5; offset: -16 Y2; } \
       color: 255 255 255 0; color_class: CLASS; \
-      text { text: ""; font: UI_FONT; size: SZ; align: 0 0.5; ellipsis: -1; } } \
+      text { text: ""; font: UI_FONT; size: SZ; align: 0 0.5; ellipsis: 0.0; } } \
    description { state: "big" 0.0; inherit: "default" 0.0; color: 255 255 255 255; color_class: CLASS; } \
 }
 SONG_LINE("current_media_title", 17, ":fg", -54, -26)
@@ -143,7 +150,7 @@ part { name: "current_media_details"; type: TEXT; scale: 1; mouse_events: 0;
    description { state: "default" 0.0; offset_scale: 1;
       rel1 { to: "body"; relative: 0 0; offset: 92 60; } rel2 { to: "body"; relative: 1 0; offset: -74 77; }
       color: MUTE;
-      text { text: ""; font: UI_FONT; size: 10; align: 0 0.5; ellipsis: -1; } }
+      text { text: ""; font: UI_FONT; size: 10; align: 0 0.5; ellipsis: 0.0; } }
 }
 part { name: "play_surface"; type: IMAGE; scale: 1; mouse_events: 0;
    description { state: "default" 0.0; offset_scale: 1;
@@ -169,6 +176,12 @@ part { name: "progress_bar"; type: IMAGE; scale: 1; mouse_events: 0;
    description { state: "default" 0.0; offset_scale: 1;
       rel1 { to: "body"; relative: 0 0; offset: 68 100; } rel2 { to: "body"; relative: 1 0; offset: -69 103; }
       image.normal: "track.svg"; image.border: 2 2 0 0; color: CCA(":fg", 60); }
+}
+part { name: "progress_bar_fill"; type: IMAGE; scale: 1; mouse_events: 0;
+   description { state: "default" 0.0; offset_scale: 1;
+      rel1 { to: "progress_bar"; relative: 0 0; offset: 0 0; }
+      rel2 { to_x: "progress_bar_drag"; to_y: "progress_bar"; relative: 0.5 1; offset: 0 -1; }
+      image.normal: "track.svg"; image.border: 2 2 0 0; color: ACCENT; }
 }
 part { name: "progress_bar_confine"; type: RECT; scale: 1; mouse_events: 0;
    description { state: "default" 0.0; offset_scale: 1; visible: 0;
@@ -261,6 +274,12 @@ part { name: "volume_bar"; type: IMAGE; scale: 1; mouse_events: 0;
    description { state: "default" 0.0; offset_scale: 1;
       rel1 { to: "body"; relative: 1 0; offset: -99 126; } rel2 { to: "body"; relative: 1 0; offset: -24 129; }
       image.normal: "track.svg"; image.border: 2 2 0 0; color: CCA(":fg", 60); }
+}
+part { name: "volume_bar_fill"; type: IMAGE; scale: 1; mouse_events: 0;
+   description { state: "default" 0.0; offset_scale: 1;
+      rel1 { to: "volume_bar"; relative: 0 0; offset: 0 0; }
+      rel2 { to_x: "volume_bar_drag"; to_y: "volume_bar"; relative: 0.5 1; offset: 0 -1; }
+      image.normal: "track.svg"; image.border: 2 2 0 0; color: ACCENT; }
 }
 part { name: "volume_bar_confine"; type: RECT; scale: 1; mouse_events: 0;
    description { state: "default" 0.0; offset_scale: 1; visible: 0;
