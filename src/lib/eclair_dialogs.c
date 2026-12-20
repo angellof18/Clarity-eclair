@@ -1,6 +1,7 @@
 #include <Elementary.h>
 #include <Ecore_File.h>
 #include <stdint.h>
+#include <stdio.h>
 #include "eclair_scale.h"
 #include "eclair_ui.h"
 #include "eclair_media_file.h"
@@ -370,9 +371,34 @@ static void _eclair_dialogs_file_deleted(void *data, Evas *evas, Evas_Object *ob
    manager->file_window = manager->file_selector = manager->file_error = NULL;
 }
 
+/* PLAYLIST-OPS: tracks ticked by the user. */
+static Eina_Bool _eclair_dialogs_any_selected(Eclair_Playlist *playlist)
+{
+   Eina_List *l;
+   Eclair_Media_File *track;
+   EINA_LIST_FOREACH(playlist->playlist, l, track)
+      if (track && track->selected) return EINA_TRUE;
+   return EINA_FALSE;
+}
+
+/* Save only the ticked tracks; with nothing ticked, save the whole list. */
+static Eina_Bool _eclair_dialogs_save_tracks(Eclair_Playlist *playlist, const char *path)
+{
+   Eina_List *l;
+   Eclair_Media_File *track;
+   FILE *file;
+   if (!_eclair_dialogs_any_selected(playlist)) return eclair_playlist_save(playlist, path);
+   if (!(file = fopen(path, "wt"))) return EINA_FALSE;
+   EINA_LIST_FOREACH(playlist->playlist, l, track) {
+      if (!track || !track->selected || !track->path || !*track->path) continue;
+      if (fprintf(file, "%s\n", track->path) < 0) { fclose(file); return EINA_FALSE; }
+   }
+   return fclose(file) == 0;
+}
+
 static Eina_Bool _eclair_dialogs_save(Eclair_Dialogs_Manager *manager, const char *path)
 {
-   if (!eclair_playlist_save(&manager->eclair->playlist, path)) {
+   if (!_eclair_dialogs_save_tracks(&manager->eclair->playlist, path)) {
       elm_object_text_set(manager->file_error, "Unable to save the playlist. Check the destination and permissions.");
       return EINA_FALSE;
    }
@@ -396,6 +422,17 @@ static void _eclair_dialogs_overwrite(void *data, Evas_Object *obj, void *event)
    Eclair_Dialogs_Manager *manager = evas_object_data_get(popup, "manager");
    if (!_eclair_dialogs_save(manager, evas_object_data_get(popup, "save_path")))
       evas_object_del(popup);
+}
+
+/* PLAYLIST-OPS: loading a playlist replaces the current list. */
+static Eina_Bool _eclair_dialogs_load_replace(Eclair_Dialogs_Manager *manager, const char *path)
+{
+   FILE *probe;
+   if (ecore_file_is_dir(path) || !(probe = fopen(path, "r"))) return EINA_FALSE;
+   fclose(probe);
+   eclair_stop(manager->eclair);
+   eclair_playlist_empty(&manager->eclair->playlist);
+   return eclair_playlist_add_m3u(&manager->eclair->playlist, (char *)path, EINA_TRUE, EINA_FALSE);
 }
 
 static void _eclair_dialogs_file_done(void *data, Evas_Object *selector, void *event)
@@ -432,7 +469,7 @@ static void _eclair_dialogs_file_done(void *data, Evas_Object *selector, void *e
       return;
    }
    if (manager->file_action == 1) {
-      if (ecore_file_is_dir(path) || !eclair_playlist_add_m3u(&manager->eclair->playlist, (char *)path, EINA_TRUE, EINA_FALSE)) {
+      if (!_eclair_dialogs_load_replace(manager, path)) {
          elm_object_text_set(manager->file_error, "Unable to read this M3U playlist. Choose a readable playlist file.");
          return;
       }
@@ -454,7 +491,10 @@ static void _eclair_dialogs_file_open(Eclair_Dialogs_Manager *manager, int actio
    if (!manager || !manager->eclair) return;
    if (manager->file_window) evas_object_del(manager->file_window);
    const char *titles[] = {"Add media files", "Load M3U playlist", "Save M3U playlist", "Choose a custom player theme"};
-   Evas_Object *win = _eclair_dialogs_window(manager, "eclair-files", titles[action]);
+   const char *title = titles[action];
+   if (action == 2 && _eclair_dialogs_any_selected(&manager->eclair->playlist)) /* PLAYLIST-OPS */
+      title = "Save selected tracks as M3U playlist";
+   Evas_Object *win = _eclair_dialogs_window(manager, "eclair-files", title);
    if (!win) return;
    manager->file_window = win;
    manager->file_action = action;
@@ -642,6 +682,52 @@ static void _eclair_dialogs_playlist_deleted(void *data, Evas *evas, Evas_Object
    manager->playlist_window = manager->playlist_rows = manager->playlist_search = manager->playlist_status = NULL;
 }
 
+/* PLAYLIST-OPS: the user's music folder (XDG_MUSIC_DIR, then ~/Música, ~/Music). */
+static char *_eclair_dialogs_music_dir(void)
+{
+   const char *home = getenv("HOME"), *config = getenv("XDG_CONFIG_HOME");
+   char buf[1024], line[1024], *dir = NULL;
+   FILE *file;
+   if (!home) return NULL;
+   if (config && *config) snprintf(buf, sizeof(buf), "%s/user-dirs.dirs", config);
+   else snprintf(buf, sizeof(buf), "%s/.config/user-dirs.dirs", home);
+   if ((file = fopen(buf, "r"))) {
+      while (fgets(line, sizeof(line), file)) {
+         char *p = line, *end;
+         if (strncmp(p, "XDG_MUSIC_DIR=", 14)) continue;
+         p += 14;
+         if (*p == '"') p++;
+         if (!(end = strchr(p, '"'))) continue;
+         *end = 0;
+         if (!strncmp(p, "$HOME", 5)) snprintf(buf, sizeof(buf), "%s%s", home, p + 5);
+         else snprintf(buf, sizeof(buf), "%s", p);
+         if (ecore_file_is_dir(buf)) dir = strdup(buf);
+         break;
+      }
+      fclose(file);
+   }
+   if (!dir) {
+      const char *names[] = {"M\xc3\xbasica", "Music", "m\xc3\xbasica", "music"};
+      for (unsigned int i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+         snprintf(buf, sizeof(buf), "%s/%s", home, names[i]);
+         if (ecore_file_is_dir(buf)) return strdup(buf);
+      }
+   }
+   return dir;
+}
+
+static void _eclair_dialogs_native_all_music(void *data, Evas_Object *obj, void *event)
+{
+   Eclair_Dialogs_Manager *manager = data;
+   char *dir = _eclair_dialogs_music_dir();
+   if (!dir) { eclair_dialogs_open_fc_add_files(manager); return; }
+   eclair_stop(manager->eclair);
+   eclair_playlist_empty(&manager->eclair->playlist);
+   eclair_playlist_add_dir(&manager->eclair->playlist, dir, EINA_TRUE, EINA_FALSE);
+   free(dir);
+   manager->playlist_signature = 0;
+   _eclair_dialogs_playlist_refresh(manager);
+}
 static void _eclair_dialogs_native_add(void *data, Evas_Object *obj, void *event) { eclair_dialogs_open_fc_add_files(data); }
 static void _eclair_dialogs_native_load(void *data, Evas_Object *obj, void *event) { eclair_dialogs_open_fc_load_playlist(data); }
 static void _eclair_dialogs_native_save(void *data, Evas_Object *obj, void *event) { eclair_dialogs_open_fc_save_playlist(data); }
@@ -687,7 +773,12 @@ static void _eclair_dialogs_native_close(void *data, Evas_Object *obj, void *eve
    Eclair_Dialogs_Manager *manager = data;
    evas_object_del(manager->playlist_window);
 }
-static void _eclair_dialogs_native_pause(void *data, Evas_Object *obj, void *event) { eclair_pause(((Eclair_Dialogs_Manager *)data)->eclair); }
+static void _eclair_dialogs_native_pause(void *data, Evas_Object *obj, void *event)
+{ /* PLAYLIST-OPS: toggle */
+   Eclair *eclair = ((Eclair_Dialogs_Manager *)data)->eclair;
+   if (eclair->state == ECLAIR_PLAYING) eclair_pause(eclair);
+   else eclair_play(eclair);
+}
 static void _eclair_dialogs_native_stop(void *data, Evas_Object *obj, void *event) { eclair_stop(((Eclair_Dialogs_Manager *)data)->eclair); }
 
 void eclair_dialogs_playlist_window(Eclair_Dialogs_Manager *manager)
@@ -718,6 +809,7 @@ void eclair_dialogs_playlist_window(Eclair_Dialogs_Manager *manager)
    evas_object_size_hint_weight_set(toolbar, EVAS_HINT_EXPAND, 0.0);
    elm_box_pack_end(box, toolbar);
    _eclair_dialogs_button(toolbar, "Add Files", _eclair_dialogs_native_add, manager);
+   _eclair_dialogs_button(toolbar, "All Music", _eclair_dialogs_native_all_music, manager);
    _eclair_dialogs_button(toolbar, "Load Playlist", _eclair_dialogs_native_load, manager);
    _eclair_dialogs_button(toolbar, "Save Playlist", _eclair_dialogs_native_save, manager);
    _eclair_dialogs_button(toolbar, "Pause / Resume", _eclair_dialogs_native_pause, manager);
