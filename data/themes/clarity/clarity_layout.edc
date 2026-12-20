@@ -38,3 +38,19 @@ program { name: "editor_out"; signal: "mouse,out"; source: "button_editor";
    action: STATE_SET "default" 0.0; target: "button_editor"; }
 program { name: "editor_click"; signal: "mouse,clicked,1"; source: "button_editor";
    action: SIGNAL_EMIT "eclair_playlist_editor" ""; }
+
+/* Mute */
+program { name: "mute_in"; signal: "mouse,in"; source: "volume_icon_hit"; filter: "volume_icon" "default";
+   action: STATE_SET "over" 0.0; target: "volume_icon"; }
+program { name: "mute_in_m"; signal: "mouse,in"; source: "volume_icon_hit"; filter: "volume_icon" "muted";
+   action: STATE_SET "muted_over" 0.0; target: "volume_icon"; }
+program { name: "mute_out"; signal: "mouse,out"; source: "volume_icon_hit"; filter: "volume_icon" "over";
+   action: STATE_SET "default" 0.0; target: "volume_icon"; }
+program { name: "mute_out_m"; signal: "mouse,out"; source: "volume_icon_hit"; filter: "volume_icon" "muted_over";
+   action: STATE_SET "muted" 0.0; target: "volume_icon"; }
+program { name: "mute_click"; signal: "mouse,clicked,1"; source: "volume_icon_hit";
+   action: SIGNAL_EMIT "eclair_mute_toggle" ""; }
+program { name: "mute_on"; signal: "signal_mute"; source: "eclair_bin";
+   action: STATE_SET "muted" 0.0; target: "volume_icon"; }
+program { name: "mute_off"; signal: "signal_unmute"; source: "eclair_bin";
+   action: STATE_SET "default" 0.0; target: "volume_icon"; }

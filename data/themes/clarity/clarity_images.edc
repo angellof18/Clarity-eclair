@@ -24,6 +24,7 @@ images {
  image: "scroll_thumb.svg" COMP;
  image: "shuffle.svg" COMP;
  image: "speaker.svg" COMP;
+ image: "speaker_mute.svg" COMP;
  image: "status.svg" COMP;
  image: "thumb.svg" COMP;
  image: "thumb_glow.svg" COMP;

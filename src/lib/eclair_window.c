@@ -5,6 +5,7 @@
 #include "eclair_turntable.h"
 #include "eclair.h"
 #include "eclair_callbacks.h"
+void eclair_mute_cb(void *data, Evas_Object *edje_object, const char *emission, const char *source); /* POLISH-1 */
 #include "eclair_playlist_container.h"
 #include "eclair_config.h"
 #include "eclair_dialogs.h" /* EDITOR-BUTTON */
@@ -299,6 +300,7 @@ void eclair_window_add_default_callbacks(Eclair_Window *window, Eclair *eclair)
    edje_object_signal_callback_add(window->edje_object, "eclair_playlist_editor", "*", _eclair_window_editor_cb, window); /* EDITOR-BUTTON */
    edje_object_signal_callback_add(window->edje_object, "eclair_add_file", "*", eclair_open_cb, &eclair->dialogs_manager);
    edje_object_signal_callback_add(window->edje_object, "eclair_play", "*", eclair_play_cb, eclair);
+   edje_object_signal_callback_add(window->edje_object, "eclair_mute_toggle", "*", eclair_mute_cb, eclair); /* POLISH-1 */
    edje_object_signal_callback_add(window->edje_object, "eclair_pause", "*", eclair_pause_cb, eclair);
    edje_object_signal_callback_add(window->edje_object, "eclair_stop", "*", eclair_stop_cb, eclair);
    edje_object_signal_callback_add(window->edje_object, "eclair_prev", "*", eclair_prev_cb, eclair);

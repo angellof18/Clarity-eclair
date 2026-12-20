@@ -25,6 +25,33 @@ static Eina_Bool _eclair_create_playlist_container_object(Eclair *eclair, Eclair
 static Eina_Bool _eclair_create_cover_object(Eclair *eclair, Eclair_Window *window);
 static void _eclair_add_inter_windows_callbacks(Eclair *eclair);
 
+/* POLISH-1: volume / mute state. */
+static Eina_Bool _eclair_muted = EINA_FALSE;
+
+static void _eclair_audio_restore(Eclair *eclair)
+{
+   double level = 1.0;
+
+   if (!eclair || !eclair->video.video_object)
+      return;
+   if (eclair->gui_window)
+      edje_object_part_drag_value_get(eclair->gui_window->edje_object, "volume_bar_drag", &level, NULL);
+   emotion_object_audio_volume_set(eclair->video.video_object, level);
+   emotion_object_audio_mute_set(eclair->video.video_object, _eclair_muted);
+}
+
+void eclair_mute_cb(void *data, Evas_Object *edje_object, const char *emission, const char *source)
+{
+   Eclair *eclair = data;
+
+   if (!eclair)
+      return;
+   _eclair_muted = !_eclair_muted;
+   if (eclair->video.video_object)
+      emotion_object_audio_mute_set(eclair->video.video_object, _eclair_muted);
+   eclair_send_signal_to_all_windows(eclair, _eclair_muted ? "signal_mute" : "signal_unmute");
+}
+
 //Initialize eclair
 Eina_Bool eclair_init(Eclair *eclair, int *argc, char ***argv)
 {
@@ -129,7 +156,12 @@ Eina_Bool eclair_init(Eclair *eclair, int *argc, char ***argv)
    else
       eclair_playlist_add_uri(&eclair->playlist, eclair->config.default_playlist_path, 1, 0);
 
-   edje_object_part_drag_value_set(eclair->gui_window->edje_object, "volume_bar_drag", 1.0, 0.0);
+   {  /* POLISH-1: restore the saved volume */
+      int saved = 100;
+      if (!eclair_config_get_prop_int(&eclair->config, "audio", "volume", &saved) || saved < 0 || saved > 100)
+         saved = 100;
+      eclair_audio_level_set(eclair, saved / 100.0);
+   }
 
    return 1;
 }
@@ -147,6 +179,12 @@ void eclair_shutdown(Eclair *eclair)
       eclair_media_updates_shutdown(eclair);
       eclair_playlist_save(&eclair->playlist, eclair->config.default_playlist_path);
       eclair_playlist_shutdown(&eclair->playlist);
+      if (eclair->gui_window)  /* POLISH-1: remember the volume */
+      {
+         double level = 1.0;
+         edje_object_part_drag_value_get(eclair->gui_window->edje_object, "volume_bar_drag", &level, NULL);
+         eclair_config_set_prop_int(&eclair->config, "audio", "volume", (int)(level * 100.0 + 0.5));
+      }
       eclair_window_del(eclair->gui_window);
       eclair_window_del(eclair->playlist_window);
       eclair_window_del(eclair->equalizer_window);
@@ -432,6 +470,7 @@ void eclair_play_file(Eclair *eclair, const char *path)
          eclair_stop(eclair);
          return;
       }
+      _eclair_audio_restore(eclair); /* POLISH-1 */
       emotion_object_play_set(eclair->video.video_object, 0);
       emotion_object_position_set(eclair->video.video_object, 0.0);
       eclair->seek_to_pos = -1.0;
@@ -818,6 +857,7 @@ Eina_Bool eclair_theme_set(Eclair *eclair, const char *path)
    eclair_send_signal_to_all_windows(eclair, eclair->state == ECLAIR_PLAYING ? "signal_play" : eclair->state == ECLAIR_PAUSE ? "signal_pause" : "signal_stop");
    eclair_send_signal_to_all_windows(eclair, eclair->playlist.shuffle ? "signal_shuffle_enabled" : "signal_shuffle_disabled");
    eclair_send_signal_to_all_windows(eclair, eclair->playlist.repeat ? "signal_repeat_enabled" : "signal_repeat_disabled");
+   eclair_send_signal_to_all_windows(eclair, _eclair_muted ? "signal_mute" : "signal_unmute"); /* POLISH-1 */
    if (eclair->video.video_object)
       eclair_audio_level_set(eclair, emotion_object_audio_volume_get(eclair->video.video_object));
    eclair_config_set_prop_string(&eclair->config, "appearance", "theme", theme);

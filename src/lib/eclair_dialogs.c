@@ -606,14 +606,21 @@ static Eina_Bool _eclair_dialogs_playlist_refresh(void *data)
    Eina_List *l;
    Eclair_Media_File *track;
    unsigned long signature = 5381;
+   unsigned long meta = 5381; /* POLISH-1 */
    signature = _eclair_dialogs_hash(signature, elm_entry_entry_get(manager->playlist_search));
    EINA_LIST_FOREACH(app->playlist.playlist, l, track) {
       signature = _eclair_dialogs_hash(signature, track->path);
-      signature = _eclair_dialogs_hash(signature, track->artist);
-      signature = _eclair_dialogs_hash(signature, track->title);
+      meta = _eclair_dialogs_hash(meta, track->artist);
+      meta = _eclair_dialogs_hash(meta, track->title);
       signature = signature * 33 + (uintptr_t)track;
    }
-   Eina_Bool rebuild = signature != manager->playlist_signature;
+   /* Tag updates only refresh the row texts; the list is rebuilt when tracks,
+    * order or the search filter change. */
+   unsigned long old_meta = (unsigned long)(uintptr_t)evas_object_data_get(manager->playlist_rows, "meta-sig");
+   Eina_Bool meta_changed = meta != old_meta;
+   const char *filter_text = elm_entry_entry_get(manager->playlist_search);
+   Eina_Bool rebuild = signature != manager->playlist_signature || (meta_changed && filter_text && *filter_text);
+   evas_object_data_set(manager->playlist_rows, "meta-sig", (void *)(uintptr_t)meta);
    manager->playlist_signature = signature;
    Elm_Genlist_Item_Class *item_class = NULL;
    if (rebuild) {
@@ -630,6 +637,8 @@ static Eina_Bool _eclair_dialogs_playlist_refresh(void *data)
            item; item = elm_genlist_item_next_get(item)) {
          Eclair_Playlist_Row *row = elm_object_item_data_get(item);
          track = _eclair_dialogs_track(row);
+         if (track && meta_changed)
+            elm_genlist_item_fields_update(item, "elm.text", ELM_GENLIST_ITEM_FIELD_TEXT);
          if (track && row->selected != track->selected) {
             row->selected = track->selected;
             elm_genlist_item_fields_update(item, "elm.swallow.icon", ELM_GENLIST_ITEM_FIELD_CONTENT);
