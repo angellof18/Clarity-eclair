@@ -266,6 +266,24 @@ static Evas_Object *_eclair_dialogs_window(Eclair_Dialogs_Manager *manager, cons
    double profile = elm_config_scale_get();
    elm_object_scale_set(win, eclair_scale_get() / (profile > 0 ? profile : 1));
    evas_object_resize(win, eclair_scale_pixels(780), eclair_scale_pixels(520));
+   {  /* CENTER-DIALOG: place it over the main window before it is mapped */
+      Evas_Object *parent = manager->eclair->gui_window ? manager->eclair->gui_window->window : NULL;
+      if (parent) {
+         int px = 0, py = 0, pw = 0, ph = 0, sx = 0, sy = 0, sw = 0, sh = 0;
+         int dw = eclair_scale_pixels(780), dh = eclair_scale_pixels(520);
+         elm_win_screen_position_get(parent, &px, &py);
+         evas_object_geometry_get(parent, NULL, NULL, &pw, &ph);
+         elm_win_screen_size_get(parent, &sx, &sy, &sw, &sh);
+         if (pw > 0 && ph > 0) {
+            int nx = px + (pw - dw) / 2, ny = py + (ph - dh) / 2;
+            if (sw > 0 && nx + dw > sx + sw) nx = sx + sw - dw;
+            if (sh > 0 && ny + dh > sy + sh) ny = sy + sh - dh;
+            if (nx < sx) nx = sx;
+            if (ny < sy) ny = sy;
+            evas_object_move(win, nx, ny);
+         }
+      }
+   }
    return win;
 }
 
@@ -363,6 +381,20 @@ void eclair_dialogs_about_window(Eclair_Dialogs_Manager *manager)
 static void _eclair_dialogs_menu_on_about(Eclair_Menu_Item *item, void *data)
 {
    eclair_dialogs_about_window(data);
+}
+
+/* DEFER-SHOW: paint a cheap first frame, then reveal the heavy content. */
+static void _eclair_dialogs_reveal(void *data, Evas *evas, void *event)
+{
+   evas_event_callback_del_full(evas, EVAS_CALLBACK_RENDER_POST, _eclair_dialogs_reveal, data);
+   evas_object_show(data);
+}
+
+static void _eclair_dialogs_show_deferred(Evas_Object *win, Evas_Object *content)
+{
+   evas_object_hide(content);
+   evas_event_callback_add(evas_object_evas_get(win), EVAS_CALLBACK_RENDER_POST, _eclair_dialogs_reveal, content);
+   evas_object_show(win);
 }
 
 static void _eclair_dialogs_file_deleted(void *data, Evas *evas, Evas_Object *obj, void *event)
@@ -517,7 +549,7 @@ static void _eclair_dialogs_file_open(Eclair_Dialogs_Manager *manager, int actio
    elm_box_pack_end(box, manager->file_error);
    evas_object_show(manager->file_error);
    evas_object_resize(win, eclair_scale_pixels(780), eclair_scale_pixels(520));
-   evas_object_show(win);
+   _eclair_dialogs_show_deferred(win, box); /* DEFER-SHOW */
 }
 
 typedef struct {
@@ -855,5 +887,5 @@ void eclair_dialogs_playlist_window(Eclair_Dialogs_Manager *manager)
    _eclair_dialogs_playlist_refresh(manager);
    manager->playlist_refresh = ecore_timer_add(0.5, _eclair_dialogs_playlist_refresh, manager);
    evas_object_resize(win, eclair_scale_pixels(780), eclair_scale_pixels(520));
-   evas_object_show(win);
+   _eclair_dialogs_show_deferred(win, box); /* DEFER-SHOW */
 }
