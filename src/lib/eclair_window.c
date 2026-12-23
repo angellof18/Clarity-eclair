@@ -5,6 +5,7 @@
 #include "eclair_turntable.h"
 #include "eclair.h"
 #include "eclair_callbacks.h"
+#include "eclair_dialogs.h" /* PLAYLIST-MENU */
 void eclair_mute_cb(void *data, Evas_Object *edje_object, const char *emission, const char *source); /* POLISH-1 */
 #include "eclair_playlist_container.h"
 #include "eclair_config.h"
@@ -269,6 +270,17 @@ static void _eclair_window_editor_cb(void *data, Evas_Object *layout, const char
       eclair_dialogs_playlist_window(&window->eclair->dialogs_manager);
 }
 
+/* PLAYLIST-MENU: header buttons of the theme. */
+/* SAVE-IN-EDITOR: el guardado vive en el Playlist Editor */
+static void _eclair_window_playlist_load_cb(void *data, Evas_Object *layout, const char *signal, const char *source)
+{
+   Eclair_Window *window = data;
+   Evas_Coord x = 0, y = 0, w = 0, h = 0;
+   if (!window || !window->eclair) return;
+   edje_object_part_geometry_get(layout, "button_load", &x, &y, &w, &h);
+   eclair_dialogs_load_menu(&window->eclair->dialogs_manager, x + w / 2, y + h);
+}
+
 static void _eclair_window_menu_cb(void *data, Evas_Object *layout, const char *signal, const char *source)
 {
    Eclair_Window *window = data;
@@ -297,6 +309,8 @@ void eclair_window_add_default_callbacks(Eclair_Window *window, Eclair *eclair)
    edje_object_signal_callback_add(window->edje_object, "eclair_open", "*", eclair_open_cb, &eclair->dialogs_manager);
    edje_object_signal_callback_add(window->edje_object, "eclair_main_expand", "*", _eclair_window_expand_cb, window);
    edje_object_signal_callback_add(window->edje_object, "eclair_menu_toggle", "*", _eclair_window_menu_cb, window);
+   /* SAVE-IN-EDITOR */
+   edje_object_signal_callback_add(window->edje_object, "eclair_playlist_load_menu", "*", _eclair_window_playlist_load_cb, window); /* PLAYLIST-MENU */
    edje_object_signal_callback_add(window->edje_object, "eclair_playlist_editor", "*", _eclair_window_editor_cb, window); /* EDITOR-BUTTON */
    edje_object_signal_callback_add(window->edje_object, "eclair_add_file", "*", eclair_open_cb, &eclair->dialogs_manager);
    edje_object_signal_callback_add(window->edje_object, "eclair_play", "*", eclair_play_cb, eclair);

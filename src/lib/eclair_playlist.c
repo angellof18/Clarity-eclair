@@ -192,6 +192,7 @@ Eina_Bool eclair_playlist_add_dir(Eclair_Playlist *playlist, char *dir, Eina_Boo
    Eina_List *files;
    Eina_List *l;
    char *filename, *filepath;
+   const char *ext;
 
    if (!playlist || !dir || !ecore_file_is_dir(dir))
       return 0;
@@ -201,6 +202,9 @@ Eina_Bool eclair_playlist_add_dir(Eclair_Playlist *playlist, char *dir, Eina_Boo
       EINA_LIST_FOREACH(files, l, filename)
       {
          if (!(filename = l->data))
+            continue;
+         /* PLAYLIST-MENU: playlists found inside a folder are not tracks of the folder. */
+         if ((ext = eclair_utils_file_get_extension(filename)) && (!strcasecmp(ext, "m3u") || !strcasecmp(ext, "m3u8")))
             continue;
          filepath = malloc(strlen(dir) + strlen(filename) + 2);
          sprintf(filepath, "%s/%s", dir, filename);

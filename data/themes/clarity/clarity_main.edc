@@ -34,6 +34,15 @@ part { name: "brand"; type: TEXT; scale: 1; mouse_events: 0;
       color: MUTE; visible: 0;
       text { text: BRAND; font: UI_FONT; size: 9; align: 0 0.5; } }
 }
+/* Save the playlist under a name / open a saved one (dropdown). */
+#define HEADER_BUTTON(NAME, X1, X2) \
+part { name: NAME; type: IMAGE; scale: 1; \
+   description { state: "default" 0.0; offset_scale: 1; \
+      rel1 { to: "body"; relative: 1 0; offset: X1 1; } rel2 { to: "body"; relative: 1 0; offset: X2 20; } \
+      image.normal: NAME".svg"; color: INK; } \
+   description { state: "over" 0.0; inherit: "default" 0.0; color: ACCENT; } \
+}
+HEADER_BUTTON("button_load", -58, -39)
 /* Opens the playlist editor (same action as Menu > Playlist > Playlist Editor). */
 part { name: "button_editor"; type: IMAGE; scale: 1;
    description { state: "default" 0.0; offset_scale: 1;

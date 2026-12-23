@@ -54,3 +54,11 @@ program { name: "mute_on"; signal: "signal_mute"; source: "eclair_bin";
    action: STATE_SET "muted" 0.0; target: "volume_icon"; }
 program { name: "mute_off"; signal: "signal_unmute"; source: "eclair_bin";
    action: STATE_SET "default" 0.0; target: "volume_icon"; }
+
+/* Save / load playlist buttons */
+program { name: "load_in"; signal: "mouse,in"; source: "button_load";
+   action: STATE_SET "over" 0.0; target: "button_load"; }
+program { name: "load_out"; signal: "mouse,out"; source: "button_load";
+   action: STATE_SET "default" 0.0; target: "button_load"; }
+program { name: "load_click"; signal: "mouse,clicked,1"; source: "button_load";
+   action: SIGNAL_EMIT "eclair_playlist_load_menu" ""; }

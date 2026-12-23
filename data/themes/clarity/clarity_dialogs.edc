@@ -19,6 +19,27 @@ group { name: "eclair/editor";
    }
 }
 
+/* Saved-playlists window: no header, rounded well like the main playlist. */
+group { name: "eclair/playlists";
+   parts {
+      part { name: "background"; type: RECT; mouse_events: 0;
+         description { state: "default" 0.0; color: UI_BOTTOM; } }
+      part { name: "list_box"; type: IMAGE; scale: 1; mouse_events: 0;
+         description { state: "default" 0.0; offset_scale: 1;
+            rel1.offset: 16 16; rel2 { relative: 1 1; offset: -17 -76; }
+            image.normal: "panel.svg"; image.border: 14 14 14 14; color: WELL; } }
+      part { name: "list_line"; type: IMAGE; scale: 1; mouse_events: 0;
+         description { state: "default" 0.0; rel1.to: "list_box"; rel2.to: "list_box";
+            image.normal: "panel_outline.svg"; image.border: 14 14 14 14; color: HAIR; } }
+      part { name: "eclair.list"; type: SWALLOW; scale: 1;
+         description { state: "default" 0.0; offset_scale: 1;
+            rel1 { to: "list_box"; offset: 10 10; } rel2 { to: "list_box"; offset: -11 -11; } } }
+      part { name: "eclair.close"; type: SWALLOW; scale: 1;
+         description { state: "default" 0.0; offset_scale: 1;
+            rel1 { relative: 0 1; offset: 16 -60; } rel2 { relative: 1 1; offset: -17 -17; } } }
+   }
+}
+
 group { name: "eclair/about";
    parts {
       part { name: "background"; type: RECT; mouse_events: 0;
