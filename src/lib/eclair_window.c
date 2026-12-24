@@ -281,6 +281,14 @@ static void _eclair_window_playlist_load_cb(void *data, Evas_Object *layout, con
    eclair_dialogs_load_menu(&window->eclair->dialogs_manager, x + w / 2, y + h);
 }
 
+/* PLAYLISTS-FILTER: the theme button next to the transport controls. */
+static void _eclair_window_addpl_cb(void *data, Evas_Object *layout, const char *signal, const char *source)
+{
+   Eclair_Window *window = data;
+   if (window && window->eclair)
+      eclair_dialogs_add_to_playlist(&window->eclair->dialogs_manager);
+}
+
 static void _eclair_window_menu_cb(void *data, Evas_Object *layout, const char *signal, const char *source)
 {
    Eclair_Window *window = data;
@@ -312,6 +320,7 @@ void eclair_window_add_default_callbacks(Eclair_Window *window, Eclair *eclair)
    /* SAVE-IN-EDITOR */
    edje_object_signal_callback_add(window->edje_object, "eclair_playlist_load_menu", "*", _eclair_window_playlist_load_cb, window); /* PLAYLIST-MENU */
    edje_object_signal_callback_add(window->edje_object, "eclair_playlist_editor", "*", _eclair_window_editor_cb, window); /* EDITOR-BUTTON */
+   edje_object_signal_callback_add(window->edje_object, "eclair_playlist_add", "*", _eclair_window_addpl_cb, window); /* PLAYLISTS-FILTER */
    edje_object_signal_callback_add(window->edje_object, "eclair_add_file", "*", eclair_open_cb, &eclair->dialogs_manager);
    edje_object_signal_callback_add(window->edje_object, "eclair_play", "*", eclair_play_cb, eclair);
    edje_object_signal_callback_add(window->edje_object, "eclair_mute_toggle", "*", eclair_mute_cb, eclair); /* POLISH-1 */

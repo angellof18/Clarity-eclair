@@ -1,4 +1,5 @@
 images {
+ image: "addpl.svg" COMP;
  image: "button_close.svg" COMP;
  image: "button_expand.svg" COMP;
  image: "button_editor.svg" COMP;

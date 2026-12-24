@@ -62,6 +62,8 @@ struct _Eclair
    Eclair_Config config;
    Eina_Bool start_playing;
    double seek_to_pos;
+   char *resume_path; /* RESUME-PLAY */
+   double resume_seek;
 
    Eina_Bool help_requested;
 
@@ -95,5 +97,6 @@ void eclair_progress_rate_set(Eclair *eclair, double progress_rate);
 double eclair_position_get(Eclair *eclair);
 void eclair_position_set(Eclair *eclair, double position);
 void eclair_audio_level_set(Eclair *eclair, double audio_level);
+void eclair_resume_apply(Eclair *eclair); /* RESUME-PLAY */
 
 #endif

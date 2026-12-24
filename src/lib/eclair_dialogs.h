@@ -43,5 +43,6 @@ void eclair_dialogs_playlist_window(Eclair_Dialogs_Manager *dialogs_manager);
 void eclair_dialogs_search_window(Eclair_Dialogs_Manager *dialogs_manager);
 void eclair_dialogs_save_popup(Eclair_Dialogs_Manager *dialogs_manager, Evas_Object *parent); /* PLAYLIST-MENU */
 void eclair_dialogs_load_menu(Eclair_Dialogs_Manager *dialogs_manager, int x, int y); /* PLAYLIST-MENU */
+void eclair_dialogs_add_to_playlist(Eclair_Dialogs_Manager *dialogs_manager); /* PLAYLISTS-FILTER */
 
 #endif

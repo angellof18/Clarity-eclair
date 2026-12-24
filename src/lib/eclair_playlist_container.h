@@ -18,12 +18,15 @@ struct _Eclair_Playlist_Container
    //Scroll vars
    double scroll_start_time;
    double scroll_speed;
-   Ecore_Timer *scroll_timer;
+   double scroll_last; /* SCROLL-SMOOTH */
+   Ecore_Animator *scroll_timer; /* SCROLL-SMOOTH: frame-synced hold-scroll */
 
    //Scroll_To vars
    double scroll_to_percent;
    double scroll_to_speed;
-   Ecore_Timer *scroll_to_timer;
+   Ecore_Animator *scroll_to_timer; /* SCROLL-SMOOTH: eased glide */
+   double glide_target, glide_last;
+   int laid_first;
 
    //Theme vars
    char *entry_theme_path;

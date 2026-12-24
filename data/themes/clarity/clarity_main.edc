@@ -282,6 +282,8 @@ part { name: "button_"NAME"_hover"; type: IMAGE; scale: 1; mouse_events: 0; \
 }
 MODE_BUTTON("repeat", 146, 169)
 MODE_BUTTON("shuffle", 174, 197)
+/* Add the current song to a saved playlist. */
+MODE_BUTTON("addpl", 202, 225)
 
 /* Volume, anchored to the right edge */
 part { name: "volume_bar"; type: IMAGE; scale: 1; mouse_events: 0;

@@ -42,7 +42,7 @@ efl_version: 1 26;
 collections {
    group {
       name: "eclair_main_body";
-      min: 340 420;
+      min: 370 420;
       max: 4096 4096;
       parts {
          part { name: "window_bg"; type: RECT; mouse_events: 0;

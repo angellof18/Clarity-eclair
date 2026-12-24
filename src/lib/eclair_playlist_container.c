@@ -12,6 +12,9 @@ static Evas_Smart *playlist_container_smart;
 void eclair_playlist_container_update(Evas_Object *obj);
 static Eina_Bool _eclair_playlist_container_scroll_timer(void *data);
 static Eina_Bool _eclair_playlist_container_scroll_to_timer(void *data);
+static void _eclair_playlist_container_layout(Evas_Object *obj, Eina_Bool force); /* SCROLL-SMOOTH */
+static void _eclair_playlist_container_glide_stop(Evas_Object *obj);
+static void _eclair_playlist_container_glide_percent(Evas_Object *obj, double percent);
 static void _eclair_playlist_container_smart_add(Evas_Object *obj);
 static void _eclair_playlist_container_smart_del(Evas_Object *obj);
 static void _eclair_playlist_container_smart_move(Evas_Object *obj, Evas_Coord x, Evas_Coord y);
@@ -189,59 +192,102 @@ void eclair_playlist_container_set_media_list(Evas_Object *obj, Eina_List **medi
 //Update the playlist container
 void eclair_playlist_container_update(Evas_Object *obj)
 {
-   Eclair_Playlist_Container *playlist_container;
-   Eina_List *l, *l2;
-   Eina_List *first_visible = NULL;
+   _eclair_playlist_container_layout(obj, EINA_TRUE);
+}
+
+/* SCROLL-SMOOTH: the row objects are recycled in a ring (row N always lives in
+ * object N % count). Scrolling by one row rebinds one object; the others only
+ * move. "force" rebinds every visible row (the list or a row state changed). */
+static void _eclair_playlist_container_layout(Evas_Object *obj, Eina_Bool force)
+{
+   Eclair_Playlist_Container *pc;
+   Eina_List *l, *first_l;
    Eclair_Playlist_Container_Object *entry_object;
    Eclair_Media_File *entry_file;
-   int i;
    Evas_Coord x, y, w, h;
-   int invisible_height, offset, first_visible_nth, delta;
+   int count, n, k, row, invisible_height, offset, first, delta;
 
-   if (!obj || !(playlist_container = evas_object_smart_data_get(obj)) ||
-      playlist_container->entry_height <= 0 || !playlist_container->entries)
+   if (!obj || !(pc = evas_object_smart_data_get(obj)) ||
+      pc->entry_height <= 0 || !pc->entries)
+      return;
+   n = eina_list_count(pc->entry_objects);
+   if (n <= 0)
       return;
 
    evas_object_geometry_get(obj, &x, &y, &w, &h);
-   invisible_height = (eina_list_count(*playlist_container->entries) * playlist_container->entry_height) - h;
+   count = eina_list_count(*pc->entries);
+   invisible_height = (count * pc->entry_height) - h;
    if (invisible_height < 0)
       invisible_height = 0;
-   offset = invisible_height * playlist_container->scroll_percent;
-   first_visible_nth = offset / playlist_container->entry_height;
-   delta = offset - (first_visible_nth * playlist_container->entry_height);
+   offset = invisible_height * pc->scroll_percent;
+   first = offset / pc->entry_height;
+   delta = offset - (first * pc->entry_height);
 
-   for (l = *playlist_container->entries, i = 0; l; l = l->next, i++)
+   if (!force && first == pc->laid_first)
    {
-      if (i == first_visible_nth)
-         first_visible = l;
-      if ((entry_file = l->data))
-         entry_file->container_object = NULL;
+      for (l = pc->entry_objects, k = 0; l; l = l->next, k++)
+      {
+         if (!(entry_object = l->data))
+            continue;
+         row = (((k - first) % n) + n) % n;
+         evas_object_move(entry_object->rect, x, y + row * pc->entry_height - delta);
+         evas_object_resize(entry_object->rect, w, pc->entry_height);
+         evas_object_move(entry_object->text, x, y + row * pc->entry_height - delta);
+         evas_object_resize(entry_object->text, w, pc->entry_height);
+      }
+      return;
    }
 
-   for (l = playlist_container->entry_objects, l2 = first_visible, i = 0; l; l = l->next)
+   if (force)
    {
-      if (!(entry_object = l->data))
-         continue;
-      evas_object_move(entry_object->rect, x, y + i * playlist_container->entry_height - delta);
-      evas_object_resize(entry_object->rect, w, playlist_container->entry_height);
-      evas_object_move(entry_object->text, x, y + i * playlist_container->entry_height - delta);
-      evas_object_resize(entry_object->text, w, playlist_container->entry_height);
-      if (l2 && (entry_file = l2->data))
+      for (l = *pc->entries; l; l = l->next)
+         if ((entry_file = l->data))
+            entry_file->container_object = NULL;
+   }
+   else if (pc->laid_first >= 0)
+   {
+      l = eina_list_nth_list(*pc->entries, pc->laid_first);
+      for (k = 0; l && k < n; l = l->next, k++)
+         if ((entry_file = l->data))
+            entry_file->container_object = NULL;
+   }
+   pc->laid_first = first;
+
+   {
+      Eclair_Media_File *rows[n];
+
+      first_l = eina_list_nth_list(*pc->entries, first);
+      for (row = 0, l = first_l; row < n; row++, l = l ? l->next : NULL)
+         rows[row] = l ? l->data : NULL;
+
+      for (l = pc->entry_objects, k = 0; l; l = l->next, k++)
       {
-         evas_object_data_set(entry_object->rect, "media_file", entry_file);
-         evas_object_data_set(entry_object->text, "media_file", entry_file);
-         entry_file->container_object = entry_object;
-         eclair_media_file_update(playlist_container->eclair, entry_file);
-         evas_object_show(entry_object->rect);
-         evas_object_show(entry_object->text);
-         l2 = l2->next;
-         i++;
-      }
-      else
-      {
-         evas_object_data_set(entry_object->rect, "media_file", NULL);
-         evas_object_hide(entry_object->text);
-         evas_object_hide(entry_object->rect);
+         if (!(entry_object = l->data))
+            continue;
+         row = (((k - first) % n) + n) % n;
+         evas_object_move(entry_object->rect, x, y + row * pc->entry_height - delta);
+         evas_object_resize(entry_object->rect, w, pc->entry_height);
+         evas_object_move(entry_object->text, x, y + row * pc->entry_height - delta);
+         evas_object_resize(entry_object->text, w, pc->entry_height);
+         if ((entry_file = rows[row]))
+         {
+            entry_file->container_object = entry_object;
+            if (force || evas_object_data_get(entry_object->rect, "media_file") != entry_file)
+            {
+               evas_object_data_set(entry_object->rect, "media_file", entry_file);
+               evas_object_data_set(entry_object->text, "media_file", entry_file);
+               eclair_media_file_update(pc->eclair, entry_file);
+            }
+            evas_object_show(entry_object->rect);
+            evas_object_show(entry_object->text);
+         }
+         else
+         {
+            evas_object_data_set(entry_object->rect, "media_file", NULL);
+            evas_object_data_set(entry_object->text, "media_file", NULL);
+            evas_object_hide(entry_object->text);
+            evas_object_hide(entry_object->rect);
+         }
       }
    }
 }
@@ -261,7 +307,7 @@ void eclair_playlist_container_scroll_percent_set(Evas_Object *obj, double perce
          playlist_container->scroll_percent = 0.0;
       else if (playlist_container->scroll_percent > 1.0)
          playlist_container->scroll_percent = 1.0;
-      eclair_playlist_container_update(obj);
+      _eclair_playlist_container_layout(obj, EINA_FALSE); /* SCROLL-SMOOTH */
       evas_object_smart_callback_call(obj, "eclair_playlist_container_scroll_percent_changed", obj);
    }
 }
@@ -318,7 +364,11 @@ void eclair_playlist_container_scroll_start(Evas_Object *obj, double speed)
 
    playlist_container->scroll_speed = speed;
    playlist_container->scroll_start_time = ecore_time_get();
-   playlist_container->scroll_timer = ecore_timer_add(0.05, _eclair_playlist_container_scroll_timer, obj);
+   _eclair_playlist_container_glide_stop(obj); /* SCROLL-SMOOTH */
+   if (playlist_container->scroll_timer)
+      ecore_animator_del(playlist_container->scroll_timer);
+   playlist_container->scroll_last = ecore_loop_time_get();
+   playlist_container->scroll_timer = ecore_animator_add(_eclair_playlist_container_scroll_timer, obj);
 }
 
 //Stop scrolling the playlist
@@ -332,7 +382,7 @@ void eclair_playlist_container_scroll_stop(Evas_Object *obj)
 
    if (playlist_container->scroll_timer)
    {
-      ecore_timer_del(playlist_container->scroll_timer);
+      ecore_animator_del(playlist_container->scroll_timer); /* SCROLL-SMOOTH */
       playlist_container->scroll_timer = NULL;
    }
 }
@@ -343,17 +393,25 @@ static Eina_Bool _eclair_playlist_container_scroll_timer(void *data)
 {
    Evas_Object *obj;
    Eclair_Playlist_Container *playlist_container;
-   double dt, dx;
+   double now, frame, dt, dx;
 
    if (!(obj = data) || !(playlist_container = evas_object_smart_data_get(obj)))
-      return 0;
+      return ECORE_CALLBACK_CANCEL;
 
+   /* SCROLL-SMOOTH: same speed curve as the old 20 Hz timer, spread over every frame */
+   now = ecore_loop_time_get();
+   frame = now - playlist_container->scroll_last;
+   playlist_container->scroll_last = now;
+   if (frame < 0.0)
+      frame = 0.0;
+   else if (frame > 0.1)
+      frame = 0.1;
    dt = ecore_time_get() - playlist_container->scroll_start_time;
-   dx = (1 - exp(-dt)) * playlist_container->scroll_speed;
+   dx = (1 - exp(-dt)) * playlist_container->scroll_speed * (frame / 0.05);
 
-   eclair_playlist_container_scroll(obj, dx); 
-   
-   return 1;
+   eclair_playlist_container_scroll(obj, dx);
+
+   return ECORE_CALLBACK_RENEW;
 }
 
 //Scroll the playlist container up to the element
@@ -384,34 +442,98 @@ void eclair_playlist_container_scroll_to_list(Evas_Object *obj, Eina_List *eleme
             evas_object_geometry_get(obj, NULL, NULL, NULL, &container_height);
             playlist_container->scroll_to_percent = eclair_playlist_container_percent_get_from_offset(obj, element_offset - container_height + playlist_container->entry_height);
          }
-         playlist_container->scroll_to_speed = (playlist_container->scroll_to_percent - playlist_container->scroll_percent) / 8.0;
-         playlist_container->scroll_to_timer = ecore_timer_add(0.05, _eclair_playlist_container_scroll_to_timer, obj);
+         _eclair_playlist_container_glide_percent(obj, playlist_container->scroll_to_percent); /* SCROLL-SMOOTH */
       }
    }
 }
 
-//Update the scroll percent of the playlist container to scroll up to playlist_container->scroll_to_percent
+/* SCROLL-SMOOTH: eased, frame-synced glide of the list towards glide_target (pixels). */
+static double _eclair_playlist_container_hidden_px(Evas_Object *obj, Eclair_Playlist_Container *pc)
+{
+   Evas_Coord h;
+   int hidden;
+
+   if (pc->entry_height <= 0 || !pc->entries)
+      return 0.0;
+   evas_object_geometry_get(obj, NULL, NULL, NULL, &h);
+   hidden = (pc->entry_height * eina_list_count(*pc->entries)) - h;
+   return hidden > 0 ? hidden : 0;
+}
+
 static Eina_Bool _eclair_playlist_container_scroll_to_timer(void *data)
 {
    Evas_Object *obj;
-   Eclair_Playlist_Container *playlist_container;
-   double scroll_percent;
+   Eclair_Playlist_Container *pc;
+   double hidden, now, dt, cur, diff;
 
-   if (!(obj = data) || !(playlist_container = evas_object_smart_data_get(obj)))
-      return 0;
+   if (!(obj = data) || !(pc = evas_object_smart_data_get(obj)))
+      return ECORE_CALLBACK_CANCEL;
 
-   scroll_percent = playlist_container->scroll_percent + playlist_container->scroll_to_speed;
-   if ((playlist_container->scroll_to_speed > 0 && scroll_percent >= playlist_container->scroll_to_percent) ||
-      (playlist_container->scroll_to_speed < 0 && scroll_percent <= playlist_container->scroll_to_percent))
+   now = ecore_loop_time_get();
+   dt = now - pc->glide_last;
+   pc->glide_last = now;
+   if (dt < 0.0)
+      dt = 0.0;
+   else if (dt > 0.1)
+      dt = 0.1;
+
+   hidden = _eclair_playlist_container_hidden_px(obj, pc);
+   if (hidden <= 0.0)
    {
-      eclair_playlist_container_scroll_percent_set(obj, playlist_container->scroll_to_percent);
-      playlist_container->scroll_to_timer = NULL;
-      return 0;
+      pc->scroll_to_timer = NULL;
+      return ECORE_CALLBACK_CANCEL;
    }
+   if (pc->glide_target < 0.0)
+      pc->glide_target = 0.0;
+   else if (pc->glide_target > hidden)
+      pc->glide_target = hidden;
 
-   eclair_playlist_container_scroll_percent_set(obj, scroll_percent);
+   cur = pc->scroll_percent * hidden;
+   diff = pc->glide_target - cur;
+   if (fabs(diff) < 0.75)
+   {
+      eclair_playlist_container_scroll_percent_set(obj, pc->glide_target / hidden);
+      pc->scroll_to_timer = NULL;
+      return ECORE_CALLBACK_CANCEL;
+   }
+   eclair_playlist_container_scroll_percent_set(obj, (cur + diff * (1.0 - exp(-dt * 14.0))) / hidden);
+   return ECORE_CALLBACK_RENEW;
+}
 
-   return 1;
+static void _eclair_playlist_container_glide_stop(Evas_Object *obj)
+{
+   Eclair_Playlist_Container *pc;
+
+   if (!obj || !(pc = evas_object_smart_data_get(obj)))
+      return;
+   if (pc->scroll_to_timer)
+   {
+      ecore_animator_del(pc->scroll_to_timer);
+      pc->scroll_to_timer = NULL;
+   }
+}
+
+static void _eclair_playlist_container_glide_to(Evas_Object *obj, double target_px)
+{
+   Eclair_Playlist_Container *pc;
+
+   if (!obj || !(pc = evas_object_smart_data_get(obj)))
+      return;
+   pc->glide_target = target_px;
+   if (!pc->scroll_to_timer)
+   {
+      pc->glide_last = ecore_loop_time_get() - 0.016;
+      pc->scroll_to_timer = ecore_animator_add(_eclair_playlist_container_scroll_to_timer, obj);
+   }
+}
+
+static void _eclair_playlist_container_glide_percent(Evas_Object *obj, double percent)
+{
+   Eclair_Playlist_Container *pc;
+
+   if (!obj || !(pc = evas_object_smart_data_get(obj)))
+      return;
+   _eclair_playlist_container_glide_to(obj, percent * _eclair_playlist_container_hidden_px(obj, pc));
 }
 
 //Return the offset according to the scroll percent
@@ -628,6 +750,7 @@ static void _eclair_playlist_container_smart_add(Evas_Object *obj)
 
    playlist_container->scroll_timer = NULL;
    playlist_container->scroll_to_timer = NULL;
+   playlist_container->laid_first = -1; /* SCROLL-SMOOTH */
 
    playlist_container->clip = evas_object_rectangle_add(evas);
    evas_object_repeat_events_set(playlist_container->clip, 1);
@@ -665,10 +788,10 @@ static void _eclair_playlist_container_smart_del(Evas_Object *obj)
       }
    }
 
-   if (playlist_container->scroll_timer)
-      ecore_timer_del(playlist_container->scroll_timer);
+   if (playlist_container->scroll_timer) /* SCROLL-SMOOTH */
+      ecore_animator_del(playlist_container->scroll_timer);
    if (playlist_container->scroll_to_timer)
-      ecore_timer_del(playlist_container->scroll_to_timer);
+      ecore_animator_del(playlist_container->scroll_to_timer);
 
    eina_list_free(playlist_container->entry_objects);
    evas_object_del(playlist_container->clip);
@@ -825,6 +948,8 @@ void eclair_playlist_container_scrollbar_drag_cb(void *data, Evas_Object *edje_o
       return;
 
    edje_object_part_drag_value_get(eclair->playlist_container_owner->edje_object, "playlist_scrollbar_drag", NULL, &y);
+   if (fabs(y - eclair_playlist_container_scroll_percent_get(eclair->playlist_container)) > 1e-6)
+      _eclair_playlist_container_glide_stop(eclair->playlist_container); /* SCROLL-SMOOTH: the user took over */
    eclair_playlist_container_scroll_percent_set(eclair->playlist_container, y);
 }
 
@@ -876,8 +1001,21 @@ static void _eclair_playlist_container_scroll_percent_changed_cb(void *data, Eva
 //Called when user uses wheel mouse over playlist container
 static void _eclair_playlist_container_wheel_cb(void *data, Evas *evas, Evas_Object *playlist_container, void *event_info)
 {
-   Evas_Event_Mouse_Wheel *event;
+   Evas_Event_Mouse_Wheel *event = event_info;
+   Eclair_Playlist_Container *pc = evas_object_smart_data_get(playlist_container);
+   double hidden, base, target;
 
-   event = event_info;
-   eclair_playlist_container_scroll(playlist_container, event->z);
+   /* SCROLL-SMOOTH: each notch moves two rows, eased instead of jumping. */
+   if (!pc || !event)
+      return;
+   hidden = _eclair_playlist_container_hidden_px(playlist_container, pc);
+   if (hidden <= 0.0)
+      return;
+   base = pc->scroll_to_timer ? pc->glide_target : pc->scroll_percent * hidden;
+   target = base + event->z * pc->entry_height * 2.0;
+   if (target < 0.0)
+      target = 0.0;
+   else if (target > hidden)
+      target = hidden;
+   _eclair_playlist_container_glide_to(playlist_container, target);
 }

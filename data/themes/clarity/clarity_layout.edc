@@ -55,6 +55,20 @@ program { name: "mute_on"; signal: "signal_mute"; source: "eclair_bin";
 program { name: "mute_off"; signal: "signal_unmute"; source: "eclair_bin";
    action: STATE_SET "default" 0.0; target: "volume_icon"; }
 
+/* Add the current song to a playlist */
+program { name: "addpl_in"; signal: "mouse,in"; source: "button_addpl";
+   action: STATE_SET "enabled" 0.0; target: "button_addpl";
+   after: "addpl_in_hover"; }
+program { name: "addpl_in_hover"; action: STATE_SET "over" 0.0; target: "button_addpl_hover"; transition: LINEAR 0.1; }
+program { name: "addpl_out"; signal: "mouse,out"; source: "button_addpl";
+   action: STATE_SET "default" 0.0; target: "button_addpl"; target: "button_addpl_hover"; transition: LINEAR 0.1; }
+program { name: "addpl_down"; signal: "mouse,down,1"; source: "button_addpl";
+   action: STATE_SET "down" 0.0; target: "button_addpl_hover"; }
+program { name: "addpl_up"; signal: "mouse,up,1"; source: "button_addpl";
+   action: STATE_SET "over" 0.0; target: "button_addpl_hover"; }
+program { name: "addpl_click"; signal: "mouse,clicked,1"; source: "button_addpl";
+   action: SIGNAL_EMIT "eclair_playlist_add" ""; }
+
 /* Save / load playlist buttons */
 program { name: "load_in"; signal: "mouse,in"; source: "button_load";
    action: STATE_SET "over" 0.0; target: "button_load"; }

@@ -52,6 +52,127 @@ void eclair_mute_cb(void *data, Evas_Object *edje_object, const char *emission, 
    eclair_send_signal_to_all_windows(eclair, _eclair_muted ? "signal_mute" : "signal_unmute");
 }
 
+/* RESUME-PLAY: reopen the song and minute that were playing when the player was closed.
+ * Set ECLAIR_RESUME_AUTOPLAY to 1 to start playing right away instead of leaving it paused. */
+#define ECLAIR_RESUME_AUTOPLAY 0
+static Ecore_Timer *_resume_timer = NULL;
+static Ecore_Timer *_resume_seek_timer = NULL;
+
+static void _eclair_resume_store(Eclair *eclair)
+{
+   Eclair_Media_File *file;
+   double position;
+
+   if (!eclair || eclair->resume_path) /* a resume still pending: the saved data is still valid */
+      return;
+   file = eclair_playlist_current_media_file(&eclair->playlist);
+   if (eclair->state == ECLAIR_STOP || !file || !file->path || !file->path[0] ||
+       eclair_utils_uri_is_mrl(file->path))
+   {
+      eclair_config_set_prop_string(&eclair->config, "resume", "path", "");
+      return;
+   }
+   position = eclair->resume_seek >= 0.0 ? eclair->resume_seek : eclair_position_get(eclair);
+   eclair_config_set_prop_string(&eclair->config, "resume", "path", file->path);
+   eclair_config_set_prop_float(&eclair->config, "resume", "position", (float)position);
+}
+
+static Eina_Bool _eclair_resume_tick(void *data)
+{
+   Eclair *eclair = data;
+
+   if (eclair && eclair->state == ECLAIR_PLAYING)
+   {
+      _eclair_resume_store(eclair);
+      eclair_config_save(&eclair->config);
+   }
+   return ECORE_CALLBACK_RENEW;
+}
+
+/* Some backends do not report frames while paused: keep nudging until the seek is done. */
+static Eina_Bool _eclair_resume_seek_tick(void *data)
+{
+   Eclair *eclair = data;
+   static int tries = 0;
+
+   if (!eclair || eclair->resume_seek < 0.0 || ++tries > 40)
+   {
+      tries = 0;
+      _resume_seek_timer = NULL;
+      return ECORE_CALLBACK_CANCEL;
+   }
+   eclair_update(eclair);
+   return ECORE_CALLBACK_RENEW;
+}
+
+static void _eclair_resume_prepare(Eclair *eclair)
+{
+   char *path = NULL;
+   float position = 0.0f;
+   Eina_List *l;
+   Eclair_Media_File *file;
+
+   if (!eclair_config_get_prop_string(&eclair->config, "resume", "path", &path))
+      return;
+   if (!path[0] || !ecore_file_exists(path))
+   {
+      free(path);
+      return;
+   }
+   if (!eclair_config_get_prop_float(&eclair->config, "resume", "position", &position) || position < 0.0f)
+      position = 0.0f;
+   for (l = eclair->playlist.playlist; l; l = l->next)
+      if ((file = l->data) && file->path && !strcmp(file->path, path))
+         break;
+   if (!l)
+   {
+      free(path);
+      return;
+   }
+   eclair_playlist_current_set_list(&eclair->playlist, l);
+   eclair->resume_path = path;
+   eclair->resume_seek = position;
+   eclair_resume_apply(eclair); /* does nothing until the video object exists */
+}
+
+//Load the saved song paused and jump to the saved minute
+void eclair_resume_apply(Eclair *eclair)
+{
+   Eclair_Media_File *file;
+
+   if (!eclair || !eclair->resume_path || !eclair->video.video_object)
+      return;
+   file = eclair_playlist_current_media_file(&eclair->playlist);
+   if (!file || !file->path || strcmp(file->path, eclair->resume_path) ||
+       !emotion_object_file_set(eclair->video.video_object, file->path))
+   {
+      free(eclair->resume_path);
+      eclair->resume_path = NULL;
+      eclair->resume_seek = -1.0;
+      return;
+   }
+   free(eclair->resume_path);
+   eclair->resume_path = NULL;
+   _eclair_audio_restore(eclair);
+   emotion_object_play_set(eclair->video.video_object, 0);
+   eclair_subtitles_load_from_media_file(&eclair->subtitles, file->path);
+   eclair->state = ECLAIR_PAUSE;
+   eclair_send_signal_to_all_windows(eclair, "signal_pause");
+   eclair_update_current_file_info(eclair, EINA_TRUE);
+   if (eclair->playlist.current)
+      eclair_playlist_container_scroll_to_list(eclair->playlist_container, eclair->playlist.current);
+   if (eclair->resume_seek > 0.0)
+   {
+      if (_resume_seek_timer) ecore_timer_del(_resume_seek_timer);
+      _resume_seek_timer = ecore_timer_add(0.15, _eclair_resume_seek_tick, eclair);
+   }
+   else
+      eclair->resume_seek = -1.0;
+#if ECLAIR_RESUME_AUTOPLAY
+   eclair_play(eclair);
+#endif
+}
+
 //Initialize eclair
 Eina_Bool eclair_init(Eclair *eclair, int *argc, char ***argv)
 {
@@ -84,6 +205,8 @@ Eina_Bool eclair_init(Eclair *eclair, int *argc, char ***argv)
    eclair->gui_theme_file = strdup(PACKAGE_DATA_DIR "/themes/default.edj");
    eclair->video_module = ECLAIR_VIDEO_AUTO;
    eclair->start_playing = 0;
+   eclair->resume_path = NULL; /* RESUME-PLAY */
+   eclair->resume_seek = -1.0;
 
    /* Argument parsing builds an Eina list, so initialize it before parsing. */
    if (!ecore_init())
@@ -154,8 +277,12 @@ Eina_Bool eclair_init(Eclair *eclair, int *argc, char ***argv)
       eclair_playlist_container_update(eclair->playlist_container);
    }
    else
+   {
       eclair_playlist_add_uri(&eclair->playlist, eclair->config.default_playlist_path, 1, 0);
+      _eclair_resume_prepare(eclair); /* RESUME-PLAY */
+   }
 
+   _resume_timer = ecore_timer_add(10.0, _eclair_resume_tick, eclair); /* RESUME-PLAY */
    {  /* POLISH-1: restore the saved volume */
       int saved = 100;
       if (!eclair_config_get_prop_int(&eclair->config, "audio", "volume", &saved) || saved < 0 || saved > 100)
@@ -171,6 +298,11 @@ void eclair_shutdown(Eclair *eclair)
 {
    if (eclair)
    {
+      _eclair_resume_store(eclair); /* RESUME-PLAY: remember song and minute */
+      if (_resume_timer) { ecore_timer_del(_resume_timer); _resume_timer = NULL; }
+      if (_resume_seek_timer) { ecore_timer_del(_resume_seek_timer); _resume_seek_timer = NULL; }
+      free(eclair->resume_path);
+      eclair->resume_path = NULL;
       eclair_dialogs_shutdown(&eclair->dialogs_manager);
       eclair_cover_shutdown(&eclair->cover_manager);
       eclair_video_shutdown(&eclair->video);
@@ -268,6 +400,13 @@ void eclair_update(Eclair *eclair)
 
    //Update time text
    length = emotion_object_play_length_get(eclair->video.video_object);
+   if (eclair->resume_seek >= 0.0 && length > 0.0) /* RESUME-PLAY: jump to the saved minute once the length is known */
+   {
+      position = eclair->resume_seek > length ? length : eclair->resume_seek;
+      eclair->resume_seek = -1.0;
+      eclair_position_set(eclair, position);
+      eclair->dont_update_progressbar = 0;
+   }
    if (eclair->use_progress_bar_drag_for_time)
    {
       edje_object_part_drag_value_get(eclair->gui_window->edje_object, "progress_bar_drag", &position, NULL);
@@ -474,6 +613,9 @@ void eclair_play_file(Eclair *eclair, const char *path)
       emotion_object_play_set(eclair->video.video_object, 0);
       emotion_object_position_set(eclair->video.video_object, 0.0);
       eclair->seek_to_pos = -1.0;
+      eclair->resume_seek = -1.0; /* RESUME-PLAY: the user chose something else */
+      free(eclair->resume_path);
+      eclair->resume_path = NULL;
       eclair_subtitles_load_from_media_file(&eclair->subtitles, path);
       eclair->state = ECLAIR_PAUSE;
       eclair_play(eclair);

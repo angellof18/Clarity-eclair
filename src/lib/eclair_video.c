@@ -112,6 +112,7 @@ static void _eclair_video_create_cb(void *data)
    eclair_audio_level_set(eclair, emotion_object_audio_volume_get(video->video_object));
    eclair_update_current_file_info(eclair, EINA_FALSE);
    if (eclair->start_playing) eclair_play_current(eclair);
+   else eclair_resume_apply(eclair); /* RESUME-PLAY */
 }
 
 void eclair_video_start(Eclair_Video *video)

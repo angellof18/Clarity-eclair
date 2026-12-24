@@ -22,6 +22,7 @@ static void _eclair_dialogs_menu_on_invert_selection(Eclair_Menu_Item *item, voi
 static void _eclair_dialogs_menu_on_remove_unselected(Eclair_Menu_Item *item, void *data);
 static void _eclair_dialogs_menu_on_remove_all(Eclair_Menu_Item *item, void *data);
 static void _eclair_dialogs_menu_on_playlist_window(Eclair_Menu_Item *item, void *data);
+static void _eclair_dialogs_menu_on_add_song(Eclair_Menu_Item *item, void *data); /* PLAYLISTS-FILTER */
 
 /* Defer skin destruction until the menu/file selector callback returns. */
 static void _eclair_dialogs_theme_apply(void *data)
@@ -160,6 +161,8 @@ void eclair_dialogs_init(Eclair_Dialogs_Manager *dialogs_manager, Eclair *eclair
    Eclair_Menu *playlist = dialogs_manager->menu_playlist_menu;
    Eclair_Menu_Item *editor = eclair_menu_add_item_with_icon(playlist, "Playlist Editor", "view-list-details");
    eclair_menu_item_callback_set(editor, _eclair_dialogs_menu_on_playlist_window, eclair);
+   Eclair_Menu_Item *add_song = eclair_menu_add_item_with_icon(playlist, "Add Song to Playlist", "list-add"); /* PLAYLISTS-FILTER */
+   eclair_menu_item_callback_set(add_song, _eclair_dialogs_menu_on_add_song, eclair);
    eclair_menu_add_seperator(playlist);
    Eclair_Menu_Item *action = eclair_menu_add_item_with_icon(playlist, "Invert Selection", "edit-select-all");
    eclair_menu_item_callback_set(action, _eclair_dialogs_menu_on_invert_selection, eclair);
@@ -891,27 +894,113 @@ void eclair_dialogs_save_popup(Eclair_Dialogs_Manager *manager, Evas_Object *par
    elm_object_focus_set(save->entry, EINA_TRUE);
 }
 
-static int _eclair_dialogs_name_cmp(const void *a, const void *b)
-{
-   return strcasecmp(a, b);
-}
-
-/* PLAYLIST-WINDOW: floating window with the saved playlists (button rows, rounded list) */
+/* PLAYLISTS-FILTER: saved playlists sorted A-Z (accent/case-insensitive) with a live search.
+ * The same window, opened from the player button, adds the current song to a playlist. */
 typedef struct {
-   char *path, *label;
+   char *path, *label, *key;
+} Eclair_Plist_Item;
+
+typedef struct {
+   Eclair_Plist_Item *item;
    Evas_Object *line;
 } Eclair_Plist_Row;
 
+typedef struct {
+   Eclair_Dialogs_Manager *manager;
+   Evas_Object *popup, *entry;
+} Eclair_New_Plist;
+
 static Evas_Object *_load_win;
 static Evas_Object *_load_list;
+static Evas_Object *_load_search;
 static Eclair_Dialogs_Manager *_load_manager;
+static Eina_List *_load_items;
 static int _load_count;
+static Eina_Bool _load_adding;
+static Eina_List *_load_tracks; /* EDITOR-ADD: song paths to add (owned) */
+static char *_load_title;
+static Eina_Bool _load_from_editor;
+
+/* Lowercase, accents removed; n-tilde sorts right after n (Spanish order). */
+static char *_eclair_dialogs_fold(const char *text)
+{
+   static const char table[] = "aaaaaa.ceeeeiiii.Nooooo.ouuuuy..aaaaaa.ceeeeiiii.Nooooo.ouuuuy.y";
+   size_t len = text ? strlen(text) : 0;
+   char *out = malloc(len + 1), *w = out;
+   const unsigned char *p = (const unsigned char *)(text ? text : "");
+
+   if (!out) return NULL;
+   while (*p) {
+      if (p[0] == 0xC3 && p[1] >= 0x80 && p[1] <= 0xBF && table[p[1] - 0x80] != '.') {
+         char c = table[p[1] - 0x80];
+         if (c == 'N') { *w++ = 'n'; *w++ = 0x7f; }
+         else *w++ = c;
+         p += 2;
+      } else if (*p < 0x80) {
+         *w++ = tolower(*p++);
+      } else {
+         *w++ = *p++;
+      }
+   }
+   *w = 0;
+   return out;
+}
+
+static int _eclair_plist_item_cmp(const void *a, const void *b)
+{
+   const Eclair_Plist_Item *x = a, *y = b;
+   int r = strcmp(x->key, y->key);
+   return r ? r : strcmp(x->label, y->label);
+}
+
+static void _eclair_plist_item_free(Eclair_Plist_Item *item)
+{
+   free(item->path);
+   free(item->label);
+   free(item->key);
+   free(item);
+}
+
+static void _eclair_plist_items_load(void)
+{
+   char *dir = _eclair_dialogs_playlist_dir(), *name;
+   Eina_List *files = dir ? ecore_file_ls(dir) : NULL;
+
+   EINA_LIST_FREE(files, name) {
+      if (_eclair_dialogs_is_m3u(name)) {
+         char full[1400], *dot;
+         Eclair_Plist_Item *item = calloc(1, sizeof(*item));
+         if (item) {
+            snprintf(full, sizeof(full), "%s/%s", dir, name);
+            item->path = strdup(full);
+            item->label = strdup(name);
+            if ((dot = strrchr(item->label, '.'))) *dot = 0;
+            item->key = _eclair_dialogs_fold(item->label);
+            if (item->path && item->label && item->key)
+               _load_items = eina_list_append(_load_items, item);
+            else
+               _eclair_plist_item_free(item);
+         }
+      }
+      free(name);
+   }
+   free(dir);
+   _load_items = eina_list_sort(_load_items, 0, _eclair_plist_item_cmp);
+}
 
 static void _eclair_load_window_deleted(void *data, Evas *evas, Evas_Object *obj, void *event)
 {
-   _load_win = _load_list = NULL;
+   Eclair_Plist_Item *item;
+   char *track_path;
+   EINA_LIST_FREE(_load_items, item) _eclair_plist_item_free(item);
+   EINA_LIST_FREE(_load_tracks, track_path) free(track_path);
+   free(_load_title);
+   _load_title = NULL;
+   _load_from_editor = EINA_FALSE;
+   _load_win = _load_list = _load_search = NULL;
    _load_manager = NULL;
    _load_count = 0;
+   _load_adding = EINA_FALSE;
 }
 
 static void _eclair_load_window_job(void *data)
@@ -926,16 +1015,13 @@ static void _eclair_load_window_close_cb(void *data, Evas_Object *obj, void *eve
 
 static void _eclair_plist_row_deleted(void *data, Evas *evas, Evas_Object *obj, void *event)
 {
-   Eclair_Plist_Row *row = data;
-   free(row->path);
-   free(row->label);
-   free(row);
+   free(data);
 }
 
-static void _eclair_plist_add_placeholder(void)
+static void _eclair_plist_add_placeholder(Eina_Bool filtered)
 {
    Evas_Object *label = elm_label_add(_load_list);
-   elm_object_text_set(label, "No saved playlists");
+   elm_object_text_set(label, filtered ? "No playlists match" : "No saved playlists");
    evas_object_size_hint_weight_set(label, EVAS_HINT_EXPAND, 0.0);
    evas_object_size_hint_align_set(label, 0.5, 0.5);
    evas_object_size_hint_padding_set(label, 0, 0, 24, 24);
@@ -943,15 +1029,111 @@ static void _eclair_plist_add_placeholder(void)
    evas_object_show(label);
 }
 
+/* Short message over the main window. */
+static void _eclair_dialogs_notice_job(void *data)
+{
+   evas_object_del(data);
+}
+
+static void _eclair_dialogs_notice_timeout(void *data, Evas_Object *obj, void *event)
+{
+   ecore_job_add(_eclair_dialogs_notice_job, obj);
+}
+
+static void _eclair_dialogs_notice_on(Evas_Object *parent, const char *text)
+{
+   Evas_Object *popup;
+   if (!parent) return;
+   popup = elm_popup_add(parent);
+   elm_object_text_set(popup, text);
+   elm_popup_timeout_set(popup, 2.0);
+   evas_object_smart_callback_add(popup, "timeout", _eclair_dialogs_notice_timeout, NULL);
+   evas_object_show(popup);
+}
+
+/* Over the editor when the chooser was opened from there, otherwise over the player. */
+static void _eclair_dialogs_notice(Eclair_Dialogs_Manager *manager, const char *text)
+{
+   if (!manager || !manager->eclair) return;
+   if (_load_from_editor && manager->playlist_window)
+      _eclair_dialogs_notice_on(manager->playlist_window, text);
+   else if (manager->eclair->gui_window)
+      _eclair_dialogs_notice_on(manager->eclair->gui_window->window, text);
+}
+
+/* 1 = added, 0 = it was already there, -1 = could not write */
+static int _eclair_dialogs_append_track(const char *m3u, const char *track)
+{
+   FILE *file;
+   char line[4096];
+   Eina_Bool needs_newline = EINA_FALSE;
+
+   if ((file = fopen(m3u, "rb"))) {
+      while (fgets(line, sizeof(line), file)) {
+         size_t n = strlen(line);
+         needs_newline = !(n && line[n - 1] == '\n');
+         while (n && (line[n - 1] == '\n' || line[n - 1] == '\r')) line[--n] = 0;
+         if (!strcmp(line, track)) {
+            fclose(file);
+            return 0;
+         }
+      }
+      fclose(file);
+   }
+   if (!(file = fopen(m3u, "ab"))) return -1;
+   if (needs_newline) fputc('\n', file);
+   if (fprintf(file, "%s\n", track) < 0) {
+      fclose(file);
+      return -1;
+   }
+   return fclose(file) == 0 ? 1 : -1;
+}
+
+static void _eclair_dialogs_add_report(Eclair_Dialogs_Manager *manager, const char *m3u, Eina_List *tracks, const char *label)
+{
+   char text[1024];
+   const char *track;
+   Eina_List *l;
+   int added = 0, present = 0, failed = 0;
+
+   EINA_LIST_FOREACH(tracks, l, track) {
+      int result = _eclair_dialogs_append_track(m3u, track);
+      if (result > 0) added++;
+      else if (result == 0) present++;
+      else failed++;
+   }
+   if (failed)
+      snprintf(text, sizeof(text), "Could not write \"%s\"", label);
+   else if (added == 1)
+      snprintf(text, sizeof(text), "Added to \"%s\"", label);
+   else if (added > 1)
+      snprintf(text, sizeof(text), "Added %d songs to \"%s\"", added, label);
+   else if (present == 1)
+      snprintf(text, sizeof(text), "Already in \"%s\"", label);
+   else
+      snprintf(text, sizeof(text), "All songs already in \"%s\"", label);
+   _eclair_dialogs_notice(manager, text);
+}
+
 static void _eclair_plist_pick(void *data, Evas_Object *obj, void *event)
 {
    Eclair_Plist_Row *row = data;
-   if (_load_manager && _load_manager->eclair) {
-      _eclair_dialogs_load_replace(_load_manager, row->path);
-      _load_manager->playlist_signature = 0;
+   Eclair_Dialogs_Manager *manager = _load_manager;
+   if (!manager || !manager->eclair) return;
+   if (_load_adding) {
+      char *path = strdup(row->item->path), *label = strdup(row->item->label);
+      if (path && label) _eclair_dialogs_add_report(manager, path, _load_tracks, label);
+      _eclair_load_window_close_cb(NULL, NULL, NULL);
+      free(path);
+      free(label);
+      return;
    }
+   _eclair_dialogs_load_replace(manager, row->item->path);
+   manager->playlist_signature = 0;
    _eclair_load_window_close_cb(NULL, NULL, NULL);
 }
+
+static void _eclair_plist_populate(void);
 
 static void _eclair_plist_confirm_close(void *data, Evas_Object *obj, void *event)
 {
@@ -961,11 +1143,13 @@ static void _eclair_plist_confirm_close(void *data, Evas_Object *obj, void *even
 static void _eclair_plist_confirm_delete(void *data, Evas_Object *obj, void *event)
 {
    Eclair_Plist_Row *row = data;
+   Eclair_Plist_Item *item = row->item;
    Evas_Object *popup = evas_object_data_get(obj, "popup");
-   if (row->path) ecore_file_unlink(row->path);
+   if (item->path) ecore_file_unlink(item->path);
    evas_object_del(popup);
-   evas_object_del(row->line); /* frees the row */
-   if (_load_list && --_load_count <= 0) _eclair_plist_add_placeholder();
+   _load_items = eina_list_remove(_load_items, item);
+   _eclair_plist_item_free(item);
+   _eclair_plist_populate(); /* rebuilds the rows; "row" is gone after this */
 }
 
 static void _eclair_plist_delete_clicked(void *data, Evas_Object *obj, void *event)
@@ -975,7 +1159,7 @@ static void _eclair_plist_delete_clicked(void *data, Evas_Object *obj, void *eve
    char text[512];
    if (!_load_win) return;
    popup = elm_popup_add(_load_win);
-   snprintf(text, sizeof(text), "Delete the playlist \"%s\"?", row->label);
+   snprintf(text, sizeof(text), "Delete the playlist \"%s\"?", row->item->label);
    elm_object_part_text_set(popup, "title,text", "Delete playlist");
    elm_object_text_set(popup, text);
    cancel = elm_button_add(popup);
@@ -991,15 +1175,12 @@ static void _eclair_plist_delete_clicked(void *data, Evas_Object *obj, void *eve
    evas_object_show(popup);
 }
 
-static void _eclair_plist_row_add(const char *path, const char *name)
+static void _eclair_plist_row_add(Eclair_Plist_Item *item)
 {
    Evas_Object *line, *pick, *del;
    Eclair_Plist_Row *row = calloc(1, sizeof(*row));
-   char *dot;
    if (!row) return;
-   row->path = strdup(path);
-   row->label = strdup(name);
-   if ((dot = strrchr(row->label, '.'))) *dot = 0;
+   row->item = item;
 
    line = _eclair_dialogs_box(_load_list, EINA_TRUE);
    elm_box_homogeneous_set(line, EINA_FALSE);
@@ -1009,7 +1190,7 @@ static void _eclair_plist_row_add(const char *path, const char *name)
    evas_object_event_callback_add(line, EVAS_CALLBACK_DEL, _eclair_plist_row_deleted, row);
 
    pick = elm_button_add(line);
-   elm_object_text_set(pick, row->label);
+   elm_object_text_set(pick, item->label);
    evas_object_size_hint_weight_set(pick, EVAS_HINT_EXPAND, 0.0);
    evas_object_size_hint_align_set(pick, EVAS_HINT_FILL, 0.5);
    evas_object_size_hint_min_set(pick, 0, eclair_scale_pixels(40));
@@ -1017,36 +1198,163 @@ static void _eclair_plist_row_add(const char *path, const char *name)
    elm_box_pack_end(line, pick);
    evas_object_show(pick);
 
-   del = elm_button_add(line);
-   elm_object_text_set(del, "Delete");
-   evas_object_size_hint_weight_set(del, 0.0, 0.0);
-   evas_object_size_hint_align_set(del, EVAS_HINT_FILL, 0.5);
-   evas_object_size_hint_min_set(del, eclair_scale_pixels(96), eclair_scale_pixels(40));
-   evas_object_smart_callback_add(del, "clicked", _eclair_plist_delete_clicked, row);
-   elm_box_pack_end(line, del);
-   evas_object_show(del);
+   if (!_load_adding) {
+      del = elm_button_add(line);
+      elm_object_text_set(del, "Delete");
+      evas_object_size_hint_weight_set(del, 0.0, 0.0);
+      evas_object_size_hint_align_set(del, EVAS_HINT_FILL, 0.5);
+      evas_object_size_hint_min_set(del, eclair_scale_pixels(96), eclair_scale_pixels(40));
+      evas_object_smart_callback_add(del, "clicked", _eclair_plist_delete_clicked, row);
+      elm_box_pack_end(line, del);
+      evas_object_show(del);
+   }
 
    elm_box_pack_end(_load_list, line);
    evas_object_show(line);
    _load_count++;
 }
 
-void eclair_dialogs_load_menu(Eclair_Dialogs_Manager *manager, int x, int y)
+/* Fill the list with the playlists that match the search box. */
+static void _eclair_plist_populate(void)
 {
-   Evas_Object *win, *scroller, *button, *host = NULL, *box = NULL;
-   Eina_List *files, *l;
-   char *dir, *name;
-   const char *theme;
-   if (!manager || !manager->eclair) return;
-   if (_load_win) {
-      elm_win_raise(_load_win);
+   char *query = NULL, *key = NULL;
+   const char *q = "";
+   Eina_List *l;
+   Eclair_Plist_Item *item;
+
+   if (!_load_list) return;
+   if (_load_search) {
+      query = elm_entry_markup_to_utf8(elm_entry_entry_get(_load_search));
+      key = _eclair_dialogs_fold(query ? query : "");
+      if (key) {
+         q = key;
+         while (*q == ' ') q++;
+      }
+   }
+   elm_box_clear(_load_list);
+   _load_count = 0;
+   EINA_LIST_FOREACH(_load_items, l, item)
+      if (!*q || strstr(item->key, q)) _eclair_plist_row_add(item);
+   if (!_load_count) _eclair_plist_add_placeholder(*q != 0);
+   free(query);
+   free(key);
+}
+
+static void _eclair_plist_search_changed(void *data, Evas_Object *obj, void *event)
+{
+   _eclair_plist_populate();
+}
+
+/* ---- "New playlist" from the chooser ---- */
+static void _eclair_new_plist_deleted(void *data, Evas *evas, Evas_Object *obj, void *event)
+{
+   free(data);
+}
+
+static void _eclair_new_plist_cancel(void *data, Evas_Object *obj, void *event)
+{
+   Eclair_New_Plist *np = data;
+   evas_object_del(np->popup);
+}
+
+static void _eclair_new_plist_ok(void *data, Evas_Object *obj, void *event)
+{
+   Eclair_New_Plist *np = data;
+   char *text = elm_entry_markup_to_utf8(elm_entry_entry_get(np->entry));
+   char name[160] = "", path[1400];
+   char *dir;
+   Eclair_Dialogs_Manager *manager = np->manager;
+   size_t n = 0;
+   const char *p = text ? text : "";
+
+   while (*p == ' ' || *p == '.') p++;
+   for (; *p && n < sizeof(name) - 1; p++) {
+      if ((unsigned char)*p < 32) continue;
+      name[n++] = (*p == '/' || *p == '\\') ? '-' : *p;
+   }
+   while (n > 0 && name[n - 1] == ' ') name[--n] = 0;
+   free(text);
+   if (n > 5 && _eclair_dialogs_is_m3u(name)) {
+      *strrchr(name, '.') = 0;
+      n = strlen(name);
+   }
+   if (!n || !_load_tracks || !(dir = _eclair_dialogs_playlist_dir())) {
+      if (!n) elm_object_part_text_set(np->popup, "title,text", "Type a name for the playlist");
       return;
    }
-   win = _eclair_dialogs_window(manager, "eclair-playlists", "Saved playlists");
-   if (!win) return;
+   ecore_file_mkpath(dir);
+   snprintf(path, sizeof(path), "%s/%s.m3u", dir, name);
+   free(dir);
+   evas_object_del(np->popup); /* frees np */
+   _eclair_load_window_close_cb(NULL, NULL, NULL);
+   _eclair_dialogs_add_report(manager, path, _load_tracks, name);
+}
+
+static void _eclair_new_plist_open(void *data, Evas_Object *obj, void *event)
+{
+   Eclair_New_Plist *np;
+   Evas_Object *button;
+   if (!_load_win || !_load_manager || !(np = calloc(1, sizeof(*np)))) return;
+   np->manager = _load_manager;
+   np->popup = elm_popup_add(_load_win);
+   evas_object_event_callback_add(np->popup, EVAS_CALLBACK_DEL, _eclair_new_plist_deleted, np);
+   elm_object_part_text_set(np->popup, "title,text", "New playlist");
+   np->entry = elm_entry_add(np->popup);
+   elm_entry_single_line_set(np->entry, EINA_TRUE);
+   elm_entry_scrollable_set(np->entry, EINA_TRUE);
+   elm_object_part_text_set(np->entry, "guide", "Playlist name");
+   evas_object_size_hint_weight_set(np->entry, EVAS_HINT_EXPAND, EVAS_HINT_EXPAND);
+   evas_object_size_hint_align_set(np->entry, EVAS_HINT_FILL, EVAS_HINT_FILL);
+   evas_object_smart_callback_add(np->entry, "activated", _eclair_new_plist_ok, np);
+   elm_object_content_set(np->popup, np->entry);
+   button = elm_button_add(np->popup);
+   elm_object_text_set(button, "Create");
+   evas_object_smart_callback_add(button, "clicked", _eclair_new_plist_ok, np);
+   elm_object_part_content_set(np->popup, "button1", button);
+   button = elm_button_add(np->popup);
+   elm_object_text_set(button, "Cancel");
+   evas_object_smart_callback_add(button, "clicked", _eclair_new_plist_cancel, np);
+   elm_object_part_content_set(np->popup, "button2", button);
+   evas_object_show(np->popup);
+   elm_object_focus_set(np->entry, EINA_TRUE);
+}
+
+static void _eclair_plist_free_paths(Eina_List *paths)
+{
+   char *path;
+   EINA_LIST_FREE(paths, path) free(path);
+}
+
+/* tracks: paths to add (ownership passes to the window); NULL lists the saved playlists to load. */
+static void _eclair_plist_window_open(Eclair_Dialogs_Manager *manager, Eina_List *tracks, const char *title_text, Eina_Bool from_editor)
+{
+   Evas_Object *win, *scroller, *button, *content, *host = NULL, *box = NULL;
+   Eina_Bool adding = tracks != NULL;
+   const char *theme;
+   if (!manager || !manager->eclair) {
+      _eclair_plist_free_paths(tracks);
+      return;
+   }
+   if (_load_win) {
+      if (!adding && !_load_adding) {
+         elm_win_raise(_load_win);
+         return;
+      }
+      evas_object_del(_load_win); /* another list (or other songs) was open */
+   }
+   win = _eclair_dialogs_window(manager, adding ? "eclair-playlist-add" : "eclair-playlists",
+                                adding ? "Add to playlist" : "Saved playlists");
+   if (!win) {
+      _eclair_plist_free_paths(tracks);
+      return;
+   }
    _load_win = win;
    _load_manager = manager;
    _load_count = 0;
+   _load_adding = adding;
+   _load_tracks = tracks;
+   _load_title = title_text ? strdup(title_text) : NULL;
+   _load_from_editor = from_editor;
    evas_object_event_callback_add(win, EVAS_CALLBACK_DEL, _eclair_load_window_deleted, NULL);
    {  /* narrower than the other dialogs, still centered over the main window */
       Evas_Object *parent = manager->eclair->gui_window ? manager->eclair->gui_window->window : NULL;
@@ -1065,7 +1373,46 @@ void eclair_dialogs_load_menu(Eclair_Dialogs_Manager *manager, int x, int y)
    theme = manager->eclair->gui_theme_file;
    eclair_ui_theme_apply(win, theme);
 
-   scroller = elm_scroller_add(win);
+   content = elm_box_add(win);
+   elm_box_padding_set(content, 0, eclair_scale_pixels(6));
+   evas_object_size_hint_weight_set(content, EVAS_HINT_EXPAND, EVAS_HINT_EXPAND);
+   evas_object_size_hint_align_set(content, EVAS_HINT_FILL, EVAS_HINT_FILL);
+
+   if (adding) {
+      char *markup, text[1200];
+      const char *shown = _load_title ? _load_title : "these songs";
+      Evas_Object *label = elm_label_add(content);
+      markup = elm_entry_utf8_to_markup(shown);
+      snprintf(text, sizeof(text), "Add <b>%s</b> to:", markup ? markup : "");
+      elm_object_text_set(label, text);
+      elm_label_ellipsis_set(label, EINA_TRUE);
+      evas_object_size_hint_weight_set(label, EVAS_HINT_EXPAND, 0.0);
+      evas_object_size_hint_align_set(label, 0.0, 0.5);
+      elm_box_pack_end(content, label);
+      evas_object_show(label);
+      free(markup);
+      button = elm_button_add(content);
+      elm_object_style_set(button, "eclair_action"); /* EDITOR-ADD: visible outlined button (Clarity) */
+      elm_object_text_set(button, "New playlist...");
+      evas_object_size_hint_weight_set(button, EVAS_HINT_EXPAND, 0.0);
+      evas_object_size_hint_align_set(button, EVAS_HINT_FILL, 0.0);
+      evas_object_size_hint_min_set(button, 0, eclair_scale_pixels(36));
+      evas_object_smart_callback_add(button, "clicked", _eclair_new_plist_open, NULL);
+      elm_box_pack_end(content, button);
+      evas_object_show(button);
+   }
+
+   _load_search = elm_entry_add(content);
+   elm_entry_single_line_set(_load_search, EINA_TRUE);
+   elm_entry_scrollable_set(_load_search, EINA_TRUE);
+   elm_object_part_text_set(_load_search, "guide", "Search playlists");
+   evas_object_size_hint_weight_set(_load_search, EVAS_HINT_EXPAND, 0.0);
+   evas_object_size_hint_align_set(_load_search, EVAS_HINT_FILL, 0.0);
+   evas_object_smart_callback_add(_load_search, "changed,user", _eclair_plist_search_changed, NULL);
+   elm_box_pack_end(content, _load_search);
+   evas_object_show(_load_search);
+
+   scroller = elm_scroller_add(content);
    elm_scroller_policy_set(scroller, ELM_SCROLLER_POLICY_OFF, ELM_SCROLLER_POLICY_AUTO);
    evas_object_size_hint_weight_set(scroller, EVAS_HINT_EXPAND, EVAS_HINT_EXPAND);
    evas_object_size_hint_align_set(scroller, EVAS_HINT_FILL, EVAS_HINT_FILL);
@@ -1075,19 +1422,16 @@ void eclair_dialogs_load_menu(Eclair_Dialogs_Manager *manager, int x, int y)
    evas_object_size_hint_align_set(_load_list, EVAS_HINT_FILL, 0.0);
    elm_object_content_set(scroller, _load_list);
    evas_object_show(_load_list);
+   elm_box_pack_end(content, scroller);
+   evas_object_show(scroller);
+   evas_object_show(content);
 
-   dir = _eclair_dialogs_playlist_dir();
-   files = dir ? ecore_file_ls(dir) : NULL;
-   files = eina_list_sort(files, 0, _eclair_dialogs_name_cmp);
-   EINA_LIST_FOREACH(files, l, name) {
-      char full[1400];
-      if (!_eclair_dialogs_is_m3u(name)) continue;
-      snprintf(full, sizeof(full), "%s/%s", dir, name);
-      _eclair_plist_row_add(full, name);
+   {
+      Eclair_Plist_Item *stale;
+      EINA_LIST_FREE(_load_items, stale) _eclair_plist_item_free(stale);
    }
-   EINA_LIST_FREE(files, name) free(name);
-   free(dir);
-   if (!_load_count) _eclair_plist_add_placeholder();
+   _eclair_plist_items_load();
+   _eclair_plist_populate();
 
    button = elm_button_add(win);
    elm_object_text_set(button, "Close");
@@ -1101,20 +1445,50 @@ void eclair_dialogs_load_menu(Eclair_Dialogs_Manager *manager, int x, int y)
       elm_layout_file_set(host, theme, "eclair/playlists");
       evas_object_size_hint_weight_set(host, EVAS_HINT_EXPAND, EVAS_HINT_EXPAND);
       elm_win_resize_object_add(win, host);
-      elm_object_part_content_set(host, "eclair.list", scroller);
+      elm_object_part_content_set(host, "eclair.list", content);
       elm_object_part_content_set(host, "eclair.close", button);
       evas_object_show(host);
    } else {
       box = _eclair_dialogs_box(win, EINA_FALSE);
       elm_win_resize_object_add(win, box);
-      elm_box_pack_end(box, scroller);
+      elm_box_pack_end(box, content);
       evas_object_size_hint_weight_set(button, EVAS_HINT_EXPAND, 0.0);
       elm_box_pack_end(box, button);
       evas_object_show(box);
    }
-   evas_object_show(scroller);
    evas_object_show(button);
    evas_object_show(win);
+   elm_object_focus_set(_load_search, EINA_TRUE);
+}
+
+void eclair_dialogs_load_menu(Eclair_Dialogs_Manager *manager, int x, int y)
+{
+   _eclair_plist_window_open(manager, NULL, NULL, EINA_FALSE);
+}
+
+void eclair_dialogs_add_to_playlist(Eclair_Dialogs_Manager *manager)
+{
+   Eclair_Media_File *track;
+   if (!manager || !manager->eclair) return;
+   track = eclair_playlist_current_media_file(&manager->eclair->playlist);
+   if (!track || !track->path || !track->path[0]) {
+      _eclair_dialogs_notice(manager, "There is no song to add");
+      return;
+   }
+   {
+      char *title = eclair_utils_mediafile_to_artist_title_string(track), *path = strdup(track->path);
+      const char *base = ecore_file_file_get(track->path);
+      if (path)
+         _eclair_plist_window_open(manager, eina_list_append(NULL, path),
+                                   title ? title : (base ? base : track->path), EINA_FALSE);
+      free(title);
+   }
+}
+
+static void _eclair_dialogs_menu_on_add_song(Eclair_Menu_Item *item, void *data)
+{
+   Eclair *eclair = data;
+   if (eclair) eclair_dialogs_add_to_playlist(&eclair->dialogs_manager);
 }
 
 static void _eclair_dialogs_native_remove(void *data, Evas_Object *obj, void *event)
@@ -1154,7 +1528,7 @@ static void _eclair_dialogs_native_clear(void *data, Evas_Object *obj, void *eve
    eclair_playlist_container_update(manager->eclair->playlist_container);
    _eclair_dialogs_playlist_refresh(manager);
 }
-static void _eclair_dialogs_native_play_selected(void *data, Evas_Object *obj, void *event)
+static void __attribute__((unused)) _eclair_dialogs_native_play_selected(void *data, Evas_Object *obj, void *event)
 {
    Eclair_Dialogs_Manager *manager = data;
    Eina_List *l;
@@ -1176,13 +1550,37 @@ static void _eclair_dialogs_native_save_named(void *data, Evas_Object *obj, void
    eclair_dialogs_save_popup(data, elm_object_top_widget_get(obj));
 }
 
-static void _eclair_dialogs_native_pause(void *data, Evas_Object *obj, void *event)
+static void __attribute__((unused)) _eclair_dialogs_native_pause(void *data, Evas_Object *obj, void *event)
 { /* PLAYLIST-OPS: toggle */
    Eclair *eclair = ((Eclair_Dialogs_Manager *)data)->eclair;
    if (eclair->state == ECLAIR_PLAYING) eclair_pause(eclair);
    else eclair_play(eclair);
 }
-static void _eclair_dialogs_native_stop(void *data, Evas_Object *obj, void *event) { eclair_stop(((Eclair_Dialogs_Manager *)data)->eclair); }
+static void __attribute__((unused)) _eclair_dialogs_native_stop(void *data, Evas_Object *obj, void *event) { eclair_stop(((Eclair_Dialogs_Manager *)data)->eclair); }
+
+/* EDITOR-ADD: add the songs ticked in the editor to a saved playlist. */
+static void _eclair_dialogs_native_add_selected(void *data, Evas_Object *obj, void *event)
+{
+   Eclair_Dialogs_Manager *manager = data;
+   Eina_List *l, *paths = NULL;
+   Eclair_Media_File *track;
+   char title[64];
+   int count = 0;
+
+   EINA_LIST_FOREACH(manager->eclair->playlist.playlist, l, track) {
+      char *path;
+      if (!track->selected || !track->path || !track->path[0] || !(path = strdup(track->path))) continue;
+      paths = eina_list_append(paths, path);
+      count++;
+   }
+   if (!count) {
+      _eclair_dialogs_notice_on(manager->playlist_window, "Select songs in the list first");
+      return;
+   }
+   if (count == 1) snprintf(title, sizeof(title), "1 song");
+   else snprintf(title, sizeof(title), "%d songs", count);
+   _eclair_plist_window_open(manager, paths, title, EINA_TRUE);
+}
 
 void eclair_dialogs_playlist_window(Eclair_Dialogs_Manager *manager)
 {
@@ -1214,8 +1612,7 @@ void eclair_dialogs_playlist_window(Eclair_Dialogs_Manager *manager)
    _eclair_dialogs_button(toolbar, "Add Files", _eclair_dialogs_native_add, manager);
    _eclair_dialogs_button(toolbar, "All Music", _eclair_dialogs_native_all_music, manager);
    _eclair_dialogs_button(toolbar, "Save Playlist", _eclair_dialogs_native_save_named, manager);
-   _eclair_dialogs_button(toolbar, "Pause / Resume", _eclair_dialogs_native_pause, manager);
-   _eclair_dialogs_button(toolbar, "Stop", _eclair_dialogs_native_stop, manager);
+   /* EDITOR-ADD: Pause / Resume and Stop buttons removed (the player has them) */
    manager->playlist_search = elm_entry_add(win);
    elm_entry_single_line_set(manager->playlist_search, EINA_TRUE);
    elm_object_part_text_set(manager->playlist_search, "guide", "Search playlist titles or paths");
@@ -1239,7 +1636,7 @@ void eclair_dialogs_playlist_window(Eclair_Dialogs_Manager *manager)
    _eclair_dialogs_button(actions, "Select All", _eclair_dialogs_native_select, manager);
    _eclair_dialogs_button(actions, "Select None", _eclair_dialogs_native_clear, manager);
    _eclair_dialogs_button(actions, "Remove Selected", _eclair_dialogs_native_remove, manager);
-   _eclair_dialogs_button(actions, "Play Selected", _eclair_dialogs_native_play_selected, manager);
+   _eclair_dialogs_button(actions, "Add to playlist", _eclair_dialogs_native_add_selected, manager); /* EDITOR-ADD */
    _eclair_dialogs_button(actions, "Close", _eclair_dialogs_native_close, manager);
    manager->playlist_status = elm_label_add(win);
    elm_box_pack_end(box, manager->playlist_status);
