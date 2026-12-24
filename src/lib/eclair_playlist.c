@@ -416,6 +416,9 @@ void eclair_playlist_empty(Eclair_Playlist *playlist)
    playlist->playlist = eina_list_free(playlist->playlist);
    playlist->current = NULL;
 
+   if (playlist->eclair) /* UPDATE-PLAYLIST: the queue no longer comes from a saved playlist */
+      eclair_config_set_prop_string(&playlist->eclair->config, "playlist", "active", "");
+
    eclair_playlist_reset_shuffle_list(playlist);
 
    if (playlist->eclair && playlist->eclair->playlist_container)

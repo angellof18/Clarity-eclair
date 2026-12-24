@@ -274,6 +274,7 @@ Eina_Bool eclair_init(Eclair *eclair, int *argc, char ***argv)
       for (; l; l = l->next)
          eclair_playlist_add_uri(&eclair->playlist, l->data, 0, 1);
       eina_list_free(filenames);
+      eclair_config_set_prop_string(&eclair->config, "playlist", "active", ""); /* UPDATE-PLAYLIST */
       eclair_playlist_container_update(eclair->playlist_container);
    }
    else

@@ -467,6 +467,11 @@ static Eina_Bool _eclair_dialogs_load_replace(Eclair_Dialogs_Manager *manager, c
    fclose(probe);
    eclair_stop(manager->eclair);
    eclair_playlist_empty(&manager->eclair->playlist);
+   {  /* UPDATE-PLAYLIST: remember which saved playlist is open */
+      const char *dot = strrchr(path, '.');
+      eclair_config_set_prop_string(&manager->eclair->config, "playlist", "active",
+                                    dot && (!strcasecmp(dot, ".m3u") || !strcasecmp(dot, ".m3u8")) ? path : "");
+   }
    return eclair_playlist_add_m3u(&manager->eclair->playlist, (char *)path, EINA_TRUE, EINA_FALSE);
 }
 
@@ -714,11 +719,7 @@ static Eina_Bool _eclair_dialogs_playlist_refresh(void *data)
 static void _eclair_dialogs_query_changed(void *data, Evas_Object *obj, void *event)
 {
    Eclair_Dialogs_Manager *manager = data;
-   Eina_List *l;
-   Eclair_Media_File *track;
-   /* PLAYLIST-FILTER: typing in the search box clears the selection */
-   EINA_LIST_FOREACH(manager->eclair->playlist.playlist, l, track) track->selected = EINA_FALSE;
-   eclair_playlist_container_update(manager->eclair->playlist_container);
+   /* UPDATE-PLAYLIST: the selection is kept while the search changes */
    manager->playlist_signature = 0;
    _eclair_dialogs_playlist_refresh(manager);
 }
@@ -858,6 +859,8 @@ static void _eclair_save_popup_ok(void *data, Evas_Object *obj, void *event)
       elm_object_part_text_set(save->popup, "title,text", "Unable to save: check permissions");
       return;
    }
+   if (!_eclair_dialogs_any_selected(&save->manager->eclair->playlist)) /* UPDATE-PLAYLIST: the whole queue is now this playlist */
+      eclair_config_set_prop_string(&save->manager->eclair->config, "playlist", "active", path);
    evas_object_del(save->popup);
 }
 
@@ -1558,6 +1561,37 @@ static void __attribute__((unused)) _eclair_dialogs_native_pause(void *data, Eva
 }
 static void __attribute__((unused)) _eclair_dialogs_native_stop(void *data, Evas_Object *obj, void *event) { eclair_stop(((Eclair_Dialogs_Manager *)data)->eclair); }
 
+/* UPDATE-PLAYLIST: overwrite the open saved playlist with everything now in the queue. */
+static void _eclair_dialogs_native_update(void *data, Evas_Object *obj, void *event)
+{
+   Eclair_Dialogs_Manager *manager = data;
+   Eclair *eclair = manager->eclair;
+   char *active = NULL, label[512] = "", text[1200], *dot;
+   const char *base;
+   int count = eina_list_count(eclair->playlist.playlist);
+   Eina_Bool ok;
+
+   if (!eclair_config_get_prop_string(&eclair->config, "playlist", "active", &active) || !active[0]) {
+      free(active);
+      _eclair_dialogs_notice_on(manager->playlist_window,
+                                "No saved playlist is open: load one from Saved playlists or use Save Playlist");
+      return;
+   }
+   if (!count) {
+      free(active);
+      _eclair_dialogs_notice_on(manager->playlist_window, "The queue is empty, nothing to save");
+      return;
+   }
+   base = ecore_file_file_get(active);
+   snprintf(label, sizeof(label), "%s", base ? base : active);
+   if ((dot = strrchr(label, '.'))) *dot = 0;
+   ok = eclair_playlist_save(&eclair->playlist, active);
+   if (ok) snprintf(text, sizeof(text), "Updated \"%s\" (%d songs)", label, count);
+   else snprintf(text, sizeof(text), "Could not update \"%s\"", label);
+   free(active);
+   _eclair_dialogs_notice_on(manager->playlist_window, text);
+}
+
 /* EDITOR-ADD: add the songs ticked in the editor to a saved playlist. */
 static void _eclair_dialogs_native_add_selected(void *data, Evas_Object *obj, void *event)
 {
@@ -1612,6 +1646,7 @@ void eclair_dialogs_playlist_window(Eclair_Dialogs_Manager *manager)
    _eclair_dialogs_button(toolbar, "Add Files", _eclair_dialogs_native_add, manager);
    _eclair_dialogs_button(toolbar, "All Music", _eclair_dialogs_native_all_music, manager);
    _eclair_dialogs_button(toolbar, "Save Playlist", _eclair_dialogs_native_save_named, manager);
+   _eclair_dialogs_button(toolbar, "Update Playlist", _eclair_dialogs_native_update, manager); /* UPDATE-PLAYLIST */
    /* EDITOR-ADD: Pause / Resume and Stop buttons removed (the player has them) */
    manager->playlist_search = elm_entry_add(win);
    elm_entry_single_line_set(manager->playlist_search, EINA_TRUE);
