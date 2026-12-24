@@ -1203,10 +1203,13 @@ static void _eclair_plist_row_add(Eclair_Plist_Item *item)
 
    if (!_load_adding) {
       del = elm_button_add(line);
-      elm_object_text_set(del, "Delete");
+      /* TRASH-ICON: trash-can icon (Clarity style); other themes keep the text */
+      if (!elm_object_style_set(del, "eclair_trash"))
+         elm_object_text_set(del, "Delete");
+      elm_object_tooltip_text_set(del, "Delete playlist");
       evas_object_size_hint_weight_set(del, 0.0, 0.0);
       evas_object_size_hint_align_set(del, EVAS_HINT_FILL, 0.5);
-      evas_object_size_hint_min_set(del, eclair_scale_pixels(96), eclair_scale_pixels(40));
+      evas_object_size_hint_min_set(del, eclair_scale_pixels(56), eclair_scale_pixels(40));
       evas_object_smart_callback_add(del, "clicked", _eclair_plist_delete_clicked, row);
       elm_box_pack_end(line, del);
       evas_object_show(del);

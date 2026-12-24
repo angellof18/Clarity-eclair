@@ -102,6 +102,43 @@ group { name: "elm/button/base/default";
    }
 }
 
+/* TRASH-ICON: square button with a trash-can icon. */
+group { name: "elm/button/base/eclair_trash";
+   parts {
+      part { name: "surface"; type: IMAGE; scale: 1; mouse_events: 0;
+         description { state: "default" 0.0; offset_scale: 1; min: 36 36;
+            image.normal: "key.svg"; IMG_BORDER; color: KEY; }
+         description { state: "pressed" 0.0; inherit: "default" 0.0; color: KEY_PRESSED; }
+         description { state: "disabled" 0.0; inherit: "default" 0.0; color: CCA("/bg/normal/button", 110); }
+      }
+      part { name: "hover_light"; type: IMAGE; scale: 1; mouse_events: 0;
+         description { state: "default" 0.0; offset_scale: 1;
+            image.normal: "key.svg"; IMG_BORDER; color: 255 255 255 0; color_class: ":fg"; }
+         description { state: "over" 0.0; inherit: "default" 0.0; color: 255 255 255 26; color_class: ":fg"; }
+      }
+      part { name: "icon"; type: IMAGE; scale: 1; mouse_events: 0;
+         description { state: "default" 0.0; min: 20 20; max: 20 20; fixed: 1 1; align: 0.5 0.5;
+            image.normal: "ui_icon_edit-delete.svg"; color: UI_INK; }
+         description { state: "disabled" 0.0; inherit: "default" 0.0; color: MUTE; }
+      }
+      part { name: "event"; type: RECT;
+         description { state: "default" 0.0; color: 0 0 0 0; }
+         description { state: "disabled" 0.0; inherit: "default" 0.0; visible: 0; }
+      }
+   }
+   programs {
+      program { signal: "mouse,in"; source: "event"; action: STATE_SET "over" 0.0; target: "hover_light"; transition: DECELERATE 0.12; }
+      program { signal: "mouse,out"; source: "event"; action: STATE_SET "default" 0.0; target: "hover_light"; transition: DECELERATE 0.12; }
+      program { signal: "mouse,down,1"; source: "event"; action: SIGNAL_EMIT "elm,action,press" "elm"; after: "press"; }
+      program { name: "press"; action: STATE_SET "pressed" 0.0; target: "surface"; }
+      program { signal: "mouse,up,1"; source: "event"; action: SIGNAL_EMIT "elm,action,unpress" "elm"; after: "release"; }
+      program { name: "release"; action: STATE_SET "default" 0.0; target: "surface"; }
+      program { signal: "mouse,clicked,1"; source: "event"; action: SIGNAL_EMIT "elm,action,click" "elm"; }
+      program { signal: "elm,state,disabled"; source: "elm"; action: STATE_SET "disabled" 0.0; target: "surface"; target: "icon"; target: "event"; }
+      program { signal: "elm,state,enabled"; source: "elm"; action: STATE_SET "default" 0.0; target: "surface"; target: "icon"; target: "event"; }
+   }
+}
+
 /* EDITOR-ADD: outlined accent button for the main action of a dialog. */
 group { name: "elm/button/base/eclair_action";
    parts {
